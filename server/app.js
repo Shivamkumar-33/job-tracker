@@ -9,9 +9,6 @@ import { requireUser } from "./middleware/auth.js";
 import { errorHandler, fail, send } from "./middleware/errors.js";
 import authRoutes from "./routes/authRoutes.js";
 import applicationRoutes from "./routes/applicationRoutes.js";
-import interviewRoutes from "./routes/interviewRoutes.js";
-import followUpRoutes from "./routes/followUpRoutes.js";
-import analyticsRoutes from "./routes/analyticsRoutes.js";
 
 const origins = (process.env.FRONTEND_ORIGIN || "")
   .split(",")
@@ -66,9 +63,6 @@ app.get("/api/health", async (req, res) => {
 });
 app.use("/api/auth", authRoutes);
 app.use("/api/applications", requireUser, applicationRoutes);
-app.use("/api/interviews", requireUser, interviewRoutes);
-app.use("/api/follow-ups", requireUser, followUpRoutes);
-app.use("/api/analytics", requireUser, analyticsRoutes);
 app.use("/api", () => fail(404, "API endpoint not found."));
 
 const dist = fileURLToPath(new URL("../client/dist/", import.meta.url));

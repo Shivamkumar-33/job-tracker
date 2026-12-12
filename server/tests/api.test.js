@@ -4,7 +4,7 @@ import { randomBytes } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import pg from "pg";
 
-test("CareerPilot account isolation, application workflow, reminders, and analytics", async (t) => {
+test("CareerPilot account isolation, CRUD, filters, and status counts", async (t) => {
   assert.ok(
     process.env.TEST_DATABASE_URL,
     "Set TEST_DATABASE_URL to a separate PostgreSQL database.",
@@ -174,7 +174,6 @@ test("CareerPilot account isolation, application workflow, reminders, and analyt
   );
   for (const method of ["GET", "PUT", "DELETE"])
     await call(404, item, method, method === "PUT" ? applied : undefined, bob);
-  await call(404, `${item}/history`, "GET", undefined, bob);
   const normalized = (
     await call(
       200,
@@ -202,122 +201,25 @@ test("CareerPilot account isolation, application workflow, reminders, and analyt
     alice,
   );
 
-  const suggestions = "/follow-ups/suggestions?timeZone=UTC";
-  assert.deepEqual(
-    (await call(200, suggestions, "GET", undefined, alice)).data.map(
-      (row) => row.application_id,
-    ),
-    [main.id],
-  );
-  const newReminder = { application_id: main.id, reminder_at: date(1) };
-  await call(404, "/follow-ups", "POST", newReminder, bob);
-  const reminder = (await call(201, "/follow-ups", "POST", newReminder, alice))
-    .data;
-  await call(409, "/follow-ups", "POST", newReminder, alice);
-  assert.deepEqual(
-    (await call(200, suggestions, "GET", undefined, alice)).data,
-    [],
-  );
-  await call(
-    404,
-    `/follow-ups/${reminder.id}`,
-    "PUT",
-    { is_completed: true },
-    bob,
-  );
-  await call(404, `/follow-ups/${reminder.id}`, "DELETE", undefined, bob);
-  const moved = (
-    await call(
-      200,
-      `/follow-ups/${reminder.id}`,
-      "PUT",
-      { reminder_at: date(4) },
-      alice,
-    )
-  ).data;
-  assert.equal(moved.reminder_at, date(4));
-  assert.ok(
-    (
-      await call(
-        200,
-        `/follow-ups/${reminder.id}`,
-        "PUT",
-        { is_completed: true },
-        alice,
-      )
-    ).data.completed_at,
-  );
-  assert.deepEqual(
-    (await call(200, suggestions, "GET", undefined, alice)).data,
-    [],
-  );
-
-  const interviewFields = {
-    title: "Intro call",
-    interview_round: "Recruiter",
-    scheduled_at: `${date(2)}T12:30:00+05:30`,
-  };
-  const interview = { ...interviewFields, application_id: main.id };
-  await call(404, "/interviews", "POST", interview, bob);
-  const scheduled = (await call(201, "/interviews", "POST", interview, alice))
-    .data;
-  assert.match(scheduled.scheduled_at, /T07:00:00\.000Z$/);
-  await call(
-    404,
-    `/interviews/${scheduled.id}`,
-    "PUT",
-    { ...interviewFields, status: "Completed" },
-    bob,
-  );
-  await call(404, `/interviews/${scheduled.id}`, "DELETE", undefined, bob);
-  assert.deepEqual(
-    (await call(200, "/interviews", "GET", undefined, bob)).data,
-    [],
-  );
-  const stats = (
-    await call(200, "/applications/stats", "GET", undefined, alice)
-  ).data;
-  assert.equal(stats.total, 3);
-  assert.equal(stats.counts.Saved, 1);
-  assert.equal(stats.upcoming[0].id, scheduled.id);
-  assert.equal(stats.weekly.length, 8);
-  await call(
+  const edited = await call(
     200,
-    `/interviews/${scheduled.id}`,
+    item,
     "PUT",
-    { ...interviewFields, status: "Completed" },
+    { ...applied, status: "Interview" },
     alice,
   );
-
-  for (const status of ["Interview", "Interview", "Offered", "Rejected"])
-    await call(200, item, "PUT", { status }, alice);
-  const history = (await call(200, `${item}/history`, "GET", undefined, alice))
-    .data;
-  assert.deepEqual(
-    history.map(({ new_status }) => new_status),
-    ["Applied", "Interview", "Offered", "Rejected"],
-  );
-  const analytics = (await call(200, "/analytics", "GET", undefined, alice))
-    .data;
-  assert.equal(analytics.submitted, 2);
-  assert.equal(analytics.interview_rate, 0.5);
-  assert.equal(analytics.offer_rate, 0.5);
+  assert.equal(edited.data.status, "Interview");
+  const stats = await call(200, "/applications/stats", "GET", undefined, alice);
+  assert.equal(stats.data.counts.Interview, 1);
+  assert.equal(stats.data.total, 3);
   assert.equal(
-    (await call(200, "/analytics", "GET", undefined, bob)).data.interview_rate,
+    (await call(200, "/applications/stats", "GET", undefined, bob)).data.total,
     0,
-  );
-  assert.match(
-    (await call(200, "/auth/logout", "POST", undefined, alice)).cookie,
-    /careerpilot_session=;/,
   );
   await call(200, item, "DELETE", undefined, alice);
   await call(404, item, "GET", undefined, alice);
-  assert.deepEqual(
-    (await call(200, "/interviews", "GET", undefined, alice)).data,
-    [],
-  );
-  assert.deepEqual(
-    (await call(200, "/follow-ups", "GET", undefined, alice)).data,
-    [],
+  assert.match(
+    (await call(200, "/auth/logout", "POST", undefined, alice)).cookie,
+    /careerpilot_session=;/,
   );
 });

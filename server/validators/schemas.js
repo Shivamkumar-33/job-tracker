@@ -69,45 +69,8 @@ export const application = z
     "Enter the applied date.",
   );
 
-export const applicationUpdate = z.union([
-  application,
-  z.strictObject({ status, applied_date: optionalDate }),
-]);
 export const listQuery = z.strictObject({
   search: z.string().trim().max(160).optional(),
   status: status.optional(),
   sort: z.enum(["newest", "oldest"]).default("newest"),
 });
-export const timeZoneQuery = z.strictObject({
-  timeZone: z
-    .string()
-    .max(80)
-    .refine((zone) => {
-      if (!/^[A-Za-z][A-Za-z0-9_+/-]*$/.test(zone)) return false;
-      try {
-        new Intl.DateTimeFormat("en", { timeZone: zone });
-        return true;
-      } catch {
-        return false;
-      }
-    }, "Choose a valid time zone.")
-    .default("UTC"),
-});
-
-export const interview = z.strictObject({
-  title: required("an interview title", 160),
-  interview_round: required("an interview round", 100),
-  scheduled_at: z.iso.datetime({ offset: true }),
-  meeting_url: optionalUrl,
-  notes: z.string().trim().max(4000).default(""),
-  status: z.enum(["Scheduled", "Completed", "Cancelled"]).default("Scheduled"),
-});
-export const newInterview = interview.extend({ application_id: id });
-export const newFollowUp = z.strictObject({
-  application_id: id,
-  reminder_at: z.iso.date(),
-});
-export const followUpUpdate = z.union([
-  z.strictObject({ reminder_at: z.iso.date() }),
-  z.strictObject({ is_completed: z.literal(true) }),
-]);
