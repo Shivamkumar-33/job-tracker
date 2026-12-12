@@ -20,7 +20,7 @@ export async function api(path, { method = "GET", data, signal } = {}) {
     throw Object.assign(
       new Error(
         error.response?.data?.message ||
-          "Could not reach CareerPilot. Try again.",
+          "Could not reach Shortlist. Try again.",
       ),
       { status },
     );

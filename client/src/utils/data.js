@@ -17,7 +17,6 @@ export const sources = [
   "Other",
 ];
 export const priorities = ["Low", "Medium", "High"];
-export const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
 export function useResource(path) {
   const [state, setState] = useState(null);
@@ -55,28 +54,4 @@ export function dateLabel(value) {
     dateStyle: "medium",
     timeZone: "UTC",
   }).format(new Date(`${value}T00:00:00Z`));
-}
-
-export function dateTimeLabel(value) {
-  return new Intl.DateTimeFormat(undefined, {
-    dateStyle: "medium",
-    timeStyle: "short",
-  }).format(new Date(value));
-}
-
-export function localDate(value = new Date()) {
-  const date = new Date(value);
-  return [
-    date.getFullYear(),
-    String(date.getMonth() + 1).padStart(2, "0"),
-    String(date.getDate()).padStart(2, "0"),
-  ].join("-");
-}
-
-export function localInput(value) {
-  const date = new Date(value);
-  const time = [date.getHours(), date.getMinutes()]
-    .map((part) => String(part).padStart(2, "0"))
-    .join(":");
-  return `${localDate(date)}T${time}`;
 }

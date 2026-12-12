@@ -5,7 +5,10 @@ import { dateLabel } from "../utils/data.js";
 export function Brand() {
   return (
     <Link className="brand" to="/">
-      <Compass size={21} /> CareerPilot
+      <span className="brand-icon" aria-hidden>
+        <Compass size={23} />
+      </span>
+      Shortlist
     </Link>
   );
 }
@@ -58,7 +61,11 @@ export function AddApplicationLink() {
 }
 
 export function StatusBadge({ status }) {
-  return <span className={`badge ${status.toLowerCase()}`}>{status}</span>;
+  return (
+    <span className={`badge ${status.toLowerCase()}`}>
+      {status === "Offered" ? "Offer" : status}
+    </span>
+  );
 }
 
 export function EmptyState({ children }) {
@@ -68,25 +75,34 @@ export function EmptyState({ children }) {
 export function ApplicationList({ rows }) {
   return (
     <div className="application-list">
-      {rows.map((row) => (
-        <article className="application-row" key={row.id}>
-          <div>
-            <Link className="strong-link" to={`/applications/${row.id}`}>
-              {row.company}
+      <div className="application-row application-columns" aria-hidden>
+        <span>Company and role</span>
+        <span>Status</span>
+        <span>Applied</span>
+      </div>
+      {rows.map((row) => {
+        return (
+          <article className="application-row" key={row.id}>
+            <div>
+              <Link className="strong-link" to={`/applications/${row.id}`}>
+                {row.company}
+              </Link>
+              <p>{row.role}</p>
+            </div>
+            <StatusBadge status={row.status} />
+            <span className="muted app-date">
+              {dateLabel(row.applied_date)}
+            </span>
+            <Link
+              className="icon-link"
+              aria-label={`View ${row.company} application`}
+              to={`/applications/${row.id}`}
+            >
+              <ArrowUpRight size={18} />
             </Link>
-            <p>{row.role}</p>
-          </div>
-          <StatusBadge status={row.status} />
-          <span className="muted app-date">{dateLabel(row.applied_date)}</span>
-          <Link
-            className="icon-link"
-            aria-label={`View ${row.company} application`}
-            to={`/applications/${row.id}`}
-          >
-            <ArrowUpRight size={18} />
-          </Link>
-        </article>
-      ))}
+          </article>
+        );
+      })}
     </div>
   );
 }

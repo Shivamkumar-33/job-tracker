@@ -6,20 +6,19 @@ import {
   Resource,
   StatusBadge,
 } from "../components/ui.jsx";
-import { dateLabel, dateTimeLabel, useResource } from "../utils/data.js";
+import { dateLabel, useResource } from "../utils/data.js";
 import { api } from "../services/api.js";
 
 export default function ApplicationDetails() {
   const { id } = useParams();
   const navigate = useNavigate();
   const row = useResource(`/applications/${id}`);
-  const history = useResource(`/applications/${id}/history`);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   async function remove(application) {
     if (
       !window.confirm(
-        `Delete your ${application.role} application at ${application.company}? Its history, interviews, and follow-ups will also be deleted.`,
+        `Delete your ${application.role} application at ${application.company}?`,
       )
     )
       return;
@@ -50,7 +49,7 @@ export default function ApplicationDetails() {
               </Link>
             }
           />
-          <div className="section-grid">
+          <div className="stack">
             <section className="panel stack">
               <h2>Application details</h2>
               <dl className="details-grid">
@@ -99,27 +98,6 @@ export default function ApplicationDetails() {
               >
                 {busy ? "Deleting…" : "Delete application"}
               </button>
-            </section>
-            <section className="panel stack">
-              <h2>Status history</h2>
-              <Resource resource={history}>
-                {(events) => (
-                  <ol className="timeline">
-                    {events.map((event) => (
-                      <li key={event.id}>
-                        <strong>
-                          {event.old_status
-                            ? `${event.old_status} → ${event.new_status}`
-                            : `Application created · ${event.new_status}`}
-                        </strong>
-                        <time dateTime={event.changed_at}>
-                          {dateTimeLabel(event.changed_at)}
-                        </time>
-                      </li>
-                    ))}
-                  </ol>
-                )}
-              </Resource>
             </section>
           </div>
         </>

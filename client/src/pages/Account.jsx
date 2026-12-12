@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, Navigate, useLocation } from "react-router";
-import { Brand, ErrorMessage } from "../components/ui.jsx";
+import { ErrorMessage } from "../components/ui.jsx";
 import { useAuth } from "../context/AuthContext.jsx";
 
 export default function Account({ register = false }) {
@@ -41,9 +41,8 @@ export default function Account({ register = false }) {
 
   return (
     <main className="auth-page">
-      <Brand />
       <form className="panel auth-form" onSubmit={submit}>
-        <h1>{register ? "Create your account" : "Welcome back"}</h1>
+        <h1>{register ? "Create your account" : "Log in"}</h1>
         {register && (
           <label>
             Full name
@@ -83,6 +82,9 @@ export default function Account({ register = false }) {
               required
               minLength={8}
               autoComplete="new-password"
+              aria-invalid={Boolean(
+                error && form.password !== form.confirm_password,
+              )}
               {...bind("confirm_password")}
             />
           </label>
@@ -99,7 +101,7 @@ export default function Account({ register = false }) {
         <Link to={register ? "/login" : "/register"} state={location.state}>
           {register
             ? "Already have an account? Log in"
-            : "New to CareerPilot? Create an account"}
+            : "New to Shortlist? Create an account"}
         </Link>
       </form>
     </main>

@@ -10,6 +10,8 @@ import {
 } from "../components/ui.jsx";
 import { statuses, useResource } from "../utils/data.js";
 
+const statusFilters = ["", ...statuses.slice(1), statuses[0]];
+
 export default function Applications() {
   const [filters, setFilters] = useSearchParams();
   const deferred = useDeferredValue(filters);
@@ -17,20 +19,44 @@ export default function Applications() {
   for (const key of ["search", "status", "sort"])
     if (deferred.get(key)) apiFilters.set(key, deferred.get(key));
   const resource = useResource(`/applications?${apiFilters}`);
+  const summary = useResource("/applications/stats");
+  const selected = filters.get("status") || "";
+
   function setFilter(key, value) {
-    const next = new URLSearchParams(filters);
+    // The browser URL can update before React renders the new filters.
+    const next = new URLSearchParams(window.location.search);
     if (value) next.set(key, value);
     else next.delete(key);
     setFilters(next, { replace: true });
   }
   return (
     <>
-      <PageHeading
-        title="Applications"
-        description="Find, organize, and update the roles you’re tracking."
-        action={<AddApplicationLink />}
-      />
-      <section className="panel">
+      <PageHeading title="My applications" action={<AddApplicationLink />} />
+
+      <section className="panel applications-panel" aria-label="Applications">
+        <Resource resource={summary}>
+          {(stats) => (
+            <div
+              className="status-filters"
+              role="group"
+              aria-label="Application status"
+            >
+              {statusFilters.map((status) => (
+                <button
+                  key={status}
+                  type="button"
+                  aria-pressed={selected === status}
+                  onClick={() => setFilter("status", status)}
+                >
+                  {status === "Offered" ? "Offer" : status || "All"}
+                  <span>
+                    {(status ? stats.counts[status] : stats.total) ?? "—"}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+        </Resource>
         <div className="filters">
           <label>
             <span>
@@ -45,19 +71,6 @@ export default function Applications() {
             />
           </label>
           <label>
-            Status
-            <select
-              aria-label="Status"
-              value={filters.get("status") || ""}
-              onChange={(event) => setFilter("status", event.target.value)}
-            >
-              <option value="">All statuses</option>
-              {statuses.map((status) => (
-                <option key={status}>{status}</option>
-              ))}
-            </select>
-          </label>
-          <label>
             Applied date
             <select
               aria-label="Applied date"
@@ -68,16 +81,25 @@ export default function Applications() {
               <option value="oldest">Oldest first</option>
             </select>
           </label>
-          <button onClick={() => setFilters({})}>Clear filters</button>
+          <button
+            type="button"
+            onClick={() => setFilters({})}
+            disabled={!filters.size}
+          >
+            Clear filters
+          </button>
         </div>
         <Resource resource={resource}>
-          {(rows) =>
-            rows.length ? (
-              <ApplicationList rows={rows} />
-            ) : (
-              <EmptyState>No applications match these filters.</EmptyState>
-            )
-          }
+          {(rows) => {
+            if (rows.length) return <ApplicationList rows={rows} />;
+            return (
+              <EmptyState>
+                {selected || filters.get("search")
+                  ? "No applications match these filters."
+                  : "No applications yet."}
+              </EmptyState>
+            );
+          }}
         </Resource>
       </section>
     </>
