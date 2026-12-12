@@ -15,7 +15,8 @@
     "db:setup": "npm run db:setup -w @careerpilot/server",
     "test": "npm test -w @careerpilot/server",
     "lint": "eslint client/src server",
-    "format": "prettier --write client/src server"
+    "format": "prettier --write client/src server",
+    "db:demo": "npm run db:demo -w @careerpilot/server"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
