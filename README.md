@@ -42,9 +42,11 @@ A new application requires company, role, status and notes. Include applied_date
 ## Use Supabase and Render
 
 1. Create a Supabase PostgreSQL project and disable its Data API before creating tables. Express handles all application data access. [Supabase Data API settings](https://supabase.com/docs/guides/api/securing-your-api#disable-the-data-api)
-2. Copy the Session pooler URL from **Connect**. Substitute the URL-encoded database password. Use verified TLS with `sslmode=verify-full` and `sslrootcert` pointing to the downloaded CA file on the machine running Express. Keep the URL in the server's `DATABASE_URL`. [Supabase connection guide](https://supabase.com/docs/guides/database/connecting-to-postgres)
-3. Run [schema.sql](server/database/schema.sql) once in the new database. Run `npm run db:demo` against that database to enable the demo login.
-4. Create a Render Node web service from this repository. Use the repository root, build command `npm ci --include=dev && npm run build`, start command `npm start`, and health path `/api/health`. Set Node 26, `NODE_ENV=production`, `DATABASE_URL`, `JWT_SECRET`, and `FRONTEND_ORIGIN` to the exact public HTTPS origin. Configure `TRUST_PROXY` for the trusted proxy hops. Store the CA as a Render secret file and reference its path under `/etc/secrets/`. Express serves the React build and API at the same URL. [Render web services](https://render.com/docs/web-services)
+2. In the Supabase SQL Editor, run [schema.sql](server/database/schema.sql) once on the empty application database.
+3. Copy the **Session pooler** URL from **Connect** and substitute the URL-encoded database password. Download the database CA certificate from **Database Settings → SSL Configuration**. [Supabase connection guide](https://supabase.com/docs/guides/database/connecting-to-postgres)
+4. Push the branch containing [render.yaml](render.yaml) to GitHub. In Render, select **New → Blueprint** and connect that branch. Supply the pooler URL as `DATABASE_URL` and paste the complete multiline PEM certificate into `SUPABASE_CA_CERT`. When using this certificate setting, omit the `sslrootcert` file path from the URL. The server verifies the database certificate and hostname.
+5. Apply the Blueprint. It builds the frontend, generates a signing secret, ensures the demo account exists, and starts Express. Render supplies the public service origin. For a custom domain, set `FRONTEND_ORIGIN` to the exact HTTPS origin or a comma-separated list of allowed origins. The Blueprint assumes one trusted ingress proxy hop. [Render Blueprints](https://render.com/docs/blueprint-spec) · [Render environment variables](https://render.com/docs/environment-variables)
+6. Open `/api/health` on the service URL and check for `status: ok`. Sign in with the demo login, create a synthetic application, and refresh the dashboard to verify persistence.
 
 ## Verify
 

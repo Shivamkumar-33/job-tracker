@@ -30,6 +30,7 @@ test("CareerPilot account isolation, CRUD, filters, and status counts", async (t
   await admin.query(`CREATE SCHEMA ${schema}`);
   testUrl.searchParams.set("options", `-c search_path=${schema}`);
   process.env.DATABASE_URL = testUrl.toString();
+  delete process.env.SUPABASE_CA_CERT;
   process.env.JWT_SECRET = randomBytes(32).toString("hex");
   process.env.FRONTEND_ORIGIN = "http://localhost:5173";
   process.env.NODE_ENV = "test";

@@ -10,7 +10,7 @@ import { errorHandler, fail, send } from "./middleware/errors.js";
 import authRoutes from "./routes/authRoutes.js";
 import applicationRoutes from "./routes/applicationRoutes.js";
 
-const origins = (process.env.FRONTEND_ORIGIN || "")
+const origins = (process.env.FRONTEND_ORIGIN || process.env.RENDER_EXTERNAL_URL || "")
   .split(",")
   .map((origin) => origin.trim())
   .filter(Boolean);
