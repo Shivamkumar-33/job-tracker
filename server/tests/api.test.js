@@ -290,7 +290,12 @@ test("CareerPilot account isolation, CRUD, filters, and status counts", async (t
     confirm_password: "wrong",
   });
   const registered = await call(201, "/auth/register", "POST", account);
-  assert.equal(registered.data.email, "alice@example.test");
+  const publicUser = {
+    id: registered.data.id,
+    name: account.name,
+    email: "alice@example.test",
+  };
+  assert.deepEqual(registered.data, publicUser);
   assert.match(registered.cookie, /HttpOnly/);
   assert.match(registered.cookie, /SameSite=Lax/);
   await call(409, "/auth/register", "POST", {
@@ -301,9 +306,16 @@ test("CareerPilot account isolation, CRUD, filters, and status counts", async (t
     email: account.email,
     password: "wrong-password",
   });
-  const alice = (
-    await call(200, "/auth/login", "POST", { email: account.email, password })
-  ).cookie.split(";")[0];
+  await call(401, "/auth/login", "POST", {
+    email: "missing@example.test",
+    password,
+  });
+  const login = await call(200, "/auth/login", "POST", {
+    email: account.email,
+    password,
+  });
+  assert.deepEqual(login.data, publicUser);
+  const alice = login.cookie.split(";")[0];
   const bob = (
     await call(201, "/auth/register", "POST", {
       ...account,
@@ -311,9 +323,9 @@ test("CareerPilot account isolation, CRUD, filters, and status counts", async (t
       email: "bob@example.test",
     })
   ).cookie.split(";")[0];
-  assert.equal(
-    (await call(200, "/auth/me", "GET", undefined, alice)).data.name,
-    "Alice Example",
+  assert.deepEqual(
+    (await call(200, "/auth/me", "GET", undefined, alice)).data,
+    publicUser,
   );
 
   const date = (days) =>

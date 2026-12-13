@@ -4,8 +4,6 @@ import { NavLink, Outlet } from "react-router";
 import { Brand, ErrorMessage } from "../components/ui.jsx";
 import { useAuth } from "../context/AuthContext.jsx";
 
-const navigation = [["Dashboard", "/dashboard"]];
-
 function ThemeToggle() {
   const root = document.documentElement;
   const [dark, setDark] = useState(() =>
@@ -72,11 +70,7 @@ export function Header() {
         <Brand />
         {user && (
           <nav className="workspace-nav" aria-label="Workspace">
-            {navigation.map(([label, path]) => (
-              <NavLink key={path} to={path}>
-                {label}
-              </NavLink>
-            ))}
+            <NavLink to="/dashboard">Dashboard</NavLink>
           </nav>
         )}
         <div className="header-actions">

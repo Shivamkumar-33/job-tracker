@@ -1,5 +1,3 @@
-export { useResource } from "../hooks/useResource.js";
-
 export const statuses = [
   "Saved",
   "Applied",
