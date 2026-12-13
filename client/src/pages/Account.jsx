@@ -2,11 +2,12 @@ import { useState } from "react";
 import { Link, Navigate, useLocation } from "react-router";
 import { ErrorMessage } from "../components/ui.jsx";
 import { useAuth } from "../context/AuthContext.jsx";
+import { useFormFields } from "../hooks/useFormFields.js";
 
 export default function Account({ register = false }) {
   const { user, authenticate, error: sessionError, retry } = useAuth();
   const location = useLocation();
-  const [form, setForm] = useState({
+  const { form, bind } = useFormFields({
     name: "",
     email: "",
     password: "",
@@ -14,10 +15,6 @@ export default function Account({ register = false }) {
   });
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const bind = (field) => ({
-    value: form[field],
-    onChange: (event) => setForm({ ...form, [field]: event.target.value }),
-  });
   if (user)
     return <Navigate to={location.state?.from || "/dashboard"} replace />;
 
