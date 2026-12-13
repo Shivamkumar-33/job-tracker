@@ -16,7 +16,7 @@ export async function register(req, res) {
     rows: [user],
   } = await pool.query(
     `
-    INSERT INTO users (name, email, password_hash) VALUES ($1, $2, $3)
+    INSERT INTO app_private.users (name, email, password_hash) VALUES ($1, $2, $3)
     ON CONFLICT (email) DO NOTHING RETURNING id, name, email`,
     [name, email, hash],
   );
@@ -30,7 +30,7 @@ export async function login(req, res) {
   const {
     rows: [user],
   } = await pool.query(
-    "SELECT id, name, email, password_hash FROM users WHERE email = $1",
+    "SELECT id, name, email, password_hash FROM app_private.users WHERE email = $1",
     [email],
   );
   const matches = await bcrypt.compare(

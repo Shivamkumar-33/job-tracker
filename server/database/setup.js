@@ -1,11 +1,21 @@
-import { readFile } from "node:fs/promises";
-import { pool } from "../config/db.js";
+import { createDatabasePool } from "../config/database.js";
+import { migrate } from "./migrate.js";
 
+let pool;
 try {
-  await pool.query(
-    await readFile(new URL("./schema.sql", import.meta.url), "utf8"),
+  pool = createDatabasePool("MIGRATION_DATABASE_URL");
+  const applied = await migrate(pool);
+  console.log(
+    applied.length
+      ? `Applied: ${applied.join(", ")}`
+      : "Database is up to date.",
   );
-  console.log("CareerPilot schema created.");
+} catch (error) {
+  console.error(
+    "Database migration failed.",
+    error.code || "Check migration configuration.",
+  );
+  process.exitCode = 1;
 } finally {
-  await pool.end();
+  await pool?.end();
 }

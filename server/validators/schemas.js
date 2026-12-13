@@ -8,7 +8,7 @@ export const statuses = [
   "Rejected",
 ];
 const status = z.enum(statuses);
-const id = z.coerce.number().int().min(1).max(2147483647);
+const id = z.uuid();
 const required = (label, length) =>
   z.string().trim().min(1, `Enter ${label}.`).max(length);
 const optionalText = (length) =>
