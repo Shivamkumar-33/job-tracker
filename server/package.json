@@ -5,7 +5,7 @@
   "scripts": {
     "start": "node --env-file-if-exists=.env server.js",
     "db:setup": "node --env-file-if-exists=.env database/setup.js",
-    "test": "node --env-file-if-exists=.env --test tests/api.test.js"
+    "test": "node --env-file-if-exists=.env --test tests/*.test.js"
   },
   "dependencies": {
     "bcrypt": "6.0.0",

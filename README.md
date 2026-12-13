@@ -16,19 +16,19 @@ Use Node 26 or Node 24.12+, npm, and a PostgreSQL database. Run the commands fro
 
 All routes use the `/api` prefix. Send JSON for request bodies. Browser writes require an allowed origin and the `X-CSRF-Protection: 1` header.
 
-| Method | Route | Purpose |
-| --- | --- | --- |
-| POST | /auth/register | Register with name, email, password and confirm_password |
-| POST | /auth/login | Sign in with email and password |
-| GET | /auth/me | Restore the signed-in user's session |
-| POST | /auth/logout | Clear the session cookie |
-| GET | /applications | List your applications, with optional search, status and sort parameters |
-| GET | /applications/stats | Count your applications by status |
-| POST | /applications | Create an application |
-| GET | /applications/:id | View one application |
-| PUT | /applications/:id | Save the complete edited application |
-| DELETE | /applications/:id | Delete an application |
-| GET | /health | Check database connectivity |
+| Method | Route               | Purpose                                                                  |
+| ------ | ------------------- | ------------------------------------------------------------------------ |
+| POST   | /auth/register      | Register with name, email, password and confirm_password                 |
+| POST   | /auth/login         | Sign in with email and password                                          |
+| GET    | /auth/me            | Restore the signed-in user's session                                     |
+| POST   | /auth/logout        | Clear the session cookie                                                 |
+| GET    | /applications       | List your applications, with optional search, status and sort parameters |
+| GET    | /applications/stats | Count your applications by status                                        |
+| POST   | /applications       | Create an application                                                    |
+| GET    | /applications/:id   | View one application                                                     |
+| PUT    | /applications/:id   | Save the complete edited application                                     |
+| DELETE | /applications/:id   | Delete an application                                                    |
+| GET    | /health             | Check database connectivity                                              |
 
 A new application requires company, role, status and notes. Include applied_date (YYYY-MM-DD) for every status except Saved. The database links each application to its owner through applications.user_id. The API derives ownership from the signed-in session.
 
@@ -51,3 +51,18 @@ If the old deployment seeded the shared reviewer account, disable its published 
 ## Verify
 
 Run `npm run lint` and `npm run build`. For `npm test`, use a dedicated local PostgreSQL server and set `TEST_DATABASE_URL` to a database whose name contains `test`. The login must be allowed to create databases and roles. Use a server without an existing `shortlist_runtime` role since the test provisions and deletes its own restricted login. The suite creates temporary databases, exercises fresh and legacy migrations, and runs registration, login, and application requests using the restricted login.
+
+## Coding standards
+
+Apply these conventions to new code and the parts of existing files you touch.
+
+- **Files and folders.** Keep folders lowercase and use the existing client and server layers. Use `PascalCase.jsx` for files centered on one React component, `camelCase.js` for JavaScript modules, `*.test.js` for Node tests, and `NNN_description.sql` for migrations.
+- **Variables and functions.** Use `camelCase`, choose action names for functions, and give booleans names such as `isLoading` or `hasError`. Preserve existing API and database field names such as `applied_date`.
+- **Components and hooks.** Use PascalCase for components, a `use` prefix for hooks, and an `on` prefix for callback props. Use default exports for route pages and named exports for shared helpers. Preserve established exports when editing existing modules.
+- **Imports.** Group Node built-ins, third-party packages, and local modules in that order, with a blank line between groups. Include extensions on relative imports and preserve the evaluation order of side-effect imports such as entry-point stylesheets.
+- **Formatting.** Use the installed Prettier defaults, including two-space indentation, double quotes in JavaScript and JSX, and trailing commas where supported. Use ESLint for code checks. Format only the files in the current batch.
+- **Types and validation.** Use JavaScript and JSX. Validate HTTP inputs with Zod and read parsed values from `req.validated` in controllers. Use JSDoc when it clarifies a shared callback, hook, or response shape.
+- **Errors.** Use `fail(status, message)` for expected API failures and let unexpected errors reach the Express error middleware. Use the shared client API wrapper to normalize request failures and `Resource` or `ErrorMessage` to display them where appropriate. Keep credentials, tokens, and raw database details out of responses and logs.
+- **API conventions.** Use `send(res, data, status)` for the success envelope `{ success: true, data }` and the shared error middleware for `{ success: false, message }`. Preserve existing status codes and response shapes. Parameterize SQL and scope application operations to the authenticated owner.
+- **React organization.** Let pages coordinate navigation, URL filters, and requests. Keep local form state in the form and shared session state in `AuthContext`. In components, place hooks and state before derived values, event handlers, and JSX.
+- **Comments and documentation.** Explain decisions that are hard to infer, such as cancellation, calendar date handling, and migration constraints. Update setup instructions when commands or prerequisites change, and use placeholders in configuration examples.

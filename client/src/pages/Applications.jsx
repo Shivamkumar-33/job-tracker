@@ -8,7 +8,8 @@ import {
   PageHeading,
   Resource,
 } from "../components/ui.jsx";
-import { statuses, useResource } from "../utils/data.js";
+import { useResource } from "../hooks/useResource.js";
+import { statuses } from "../utils/data.js";
 
 const statusFilters = ["", ...statuses.slice(1), statuses[0]];
 

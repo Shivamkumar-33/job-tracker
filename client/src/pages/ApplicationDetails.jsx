@@ -6,7 +6,8 @@ import {
   Resource,
   StatusBadge,
 } from "../components/ui.jsx";
-import { dateLabel, useResource } from "../utils/data.js";
+import { useResource } from "../hooks/useResource.js";
+import { dateLabel } from "../utils/data.js";
 import { api } from "../services/api.js";
 
 export default function ApplicationDetails() {
