@@ -1,23 +1,27 @@
 import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router";
-
 import App from "./App.jsx";
 import { AuthProvider } from "./context/AuthContext.jsx";
 import "./index.css";
 
-try {
-  const theme = window.localStorage.getItem("shortlist-theme");
-  if (theme === "light" || theme === "dark") {
-    document.documentElement.dataset.theme = theme;
+function initializeTheme() {
+  try {
+    const theme = localStorage.getItem("shortlist-theme");
+
+    if (theme === "light" || theme === "dark") {
+      document.documentElement.dataset.theme = theme;
+    }
+  } catch {
+    // Fall back to the system theme when storage is unavailable.
   }
-} catch {
-  // System colors apply when the browser restricts local storage.
 }
+
+initializeTheme();
 
 createRoot(document.getElementById("root")).render(
   <BrowserRouter>
     <AuthProvider>
       <App />
     </AuthProvider>
-  </BrowserRouter>,
+  </BrowserRouter>
 );

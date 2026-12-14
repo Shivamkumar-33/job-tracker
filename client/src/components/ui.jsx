@@ -5,7 +5,7 @@ import { dateLabel } from "../utils/data.js";
 export function Brand() {
   return (
     <Link className="brand" to="/">
-      <span className="brand-icon" aria-hidden>
+      <span className="brand-icon" aria-hidden="true">
         <Compass size={23} />
       </span>
       Shortlist
@@ -14,30 +14,38 @@ export function Brand() {
 }
 
 export function ErrorMessage({ message }) {
+  if (!message) return null;
+
   return (
-    message && (
-      <p className="error" role="alert">
-        {message}
-      </p>
-    )
+    <p className="error" role="alert">
+      {message}
+    </p>
   );
 }
 
 export function Resource({ resource, children }) {
-  if (resource.loading)
+  const { loading, error, data, reload } = resource;
+
+  if (loading) {
     return (
       <p className="panel" role="status">
         Loading…
       </p>
     );
-  if (resource.error)
+  }
+
+  if (error) {
     return (
       <div className="panel">
-        <ErrorMessage message={resource.error} />
-        <button onClick={resource.reload}>Try again</button>
+        <ErrorMessage message={error} />
+        <button type="button" onClick={reload}>
+          Try again
+        </button>
       </div>
     );
-  return children(resource.data);
+  }
+
+  return children(data);
 }
 
 export function PageHeading({ title, description, action }) {
@@ -55,7 +63,8 @@ export function PageHeading({ title, description, action }) {
 export function AddApplicationLink() {
   return (
     <Link className="button primary" to="/applications/new">
-      <Plus size={17} /> Add application
+      <Plus size={17} aria-hidden="true" />
+      Add application
     </Link>
   );
 }
@@ -71,30 +80,39 @@ export function StatusBadge({ status }) {
 export function ApplicationList({ rows }) {
   return (
     <div className="application-list">
-      <div className="application-row application-columns" aria-hidden>
+      <div
+        className="application-row application-columns"
+        aria-hidden="true"
+      >
         <span>Company and role</span>
         <span>Status</span>
         <span>Applied</span>
       </div>
-      {rows.map((row) => {
+
+      {rows.map(({ id, company, role, status, applied_date }) => {
+        const applicationPath = `/applications/${id}`;
+
         return (
-          <article className="application-row" key={row.id}>
+          <article className="application-row" key={id}>
             <div>
-              <Link className="strong-link" to={`/applications/${row.id}`}>
-                {row.company}
+              <Link className="strong-link" to={applicationPath}>
+                {company}
               </Link>
-              <p>{row.role}</p>
+              <p>{role}</p>
             </div>
-            <StatusBadge status={row.status} />
+
+            <StatusBadge status={status} />
+
             <span className="muted app-date">
-              {dateLabel(row.applied_date)}
+              {dateLabel(applied_date)}
             </span>
+
             <Link
               className="icon-link"
-              aria-label={`View ${row.company} application`}
-              to={`/applications/${row.id}`}
+              aria-label={`View ${company} application`}
+              to={applicationPath}
             >
-              <ArrowUpRight size={18} />
+              <ArrowUpRight size={18} aria-hidden="true" />
             </Link>
           </article>
         );

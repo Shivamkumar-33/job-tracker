@@ -12,6 +12,7 @@ import { api } from "../services/api.js";
 
 export default function ApplicationDetails() {
   const { id } = useParams();
+
   return <ApplicationDetailsContent key={id} id={id} />;
 }
 
@@ -19,96 +20,118 @@ function ApplicationDetailsContent({ id }) {
   const navigate = useNavigate();
   const applicationPath = `/applications/${id}`;
   const resource = useResource(applicationPath);
+
   const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
-  async function deleteApplication(application) {
-    if (busy) return;
-    if (
-      !window.confirm(
-        `Delete your ${application.role} application at ${application.company}?`,
-      )
-    )
-      return;
-    setBusy(true);
+  const [isDeleting, setIsDeleting] = useState(false);
+
+  async function handleDelete({ role, company }) {
+    if (isDeleting) return;
+
+    const confirmed = window.confirm(
+      `Delete your ${role} application at ${company}?`
+    );
+
+    if (!confirmed) return;
+
     setError("");
+    setIsDeleting(true);
+
     try {
       await api(applicationPath, { method: "DELETE" });
       navigate("/applications");
-    } catch (error) {
-      setError(error.message);
+    } catch (err) {
+      setError(err?.message || "Failed to delete application.");
     } finally {
-      setBusy(false);
+      setIsDeleting(false);
     }
   }
+
   return (
     <Resource resource={resource}>
-      {(application) => (
-        <>
-          <Link className="back" to="/applications">
-            ← Applications
-          </Link>
-          <PageHeading
-            title={application.company}
-            description={application.role}
-            action={
-              <Link className="button primary" to={`${applicationPath}/edit`}>
-                Edit application
-              </Link>
-            }
-          />
-          <div className="stack">
-            <section className="panel stack">
-              <h2>Application details</h2>
-              <dl className="details-grid">
-                <div>
-                  <dt>Status</dt>
-                  <dd>
-                    <StatusBadge status={application.status} />
-                  </dd>
-                </div>
-                <div>
-                  <dt>Applied date</dt>
-                  <dd>{dateLabel(application.applied_date)}</dd>
-                </div>
-                <div>
-                  <dt>Source</dt>
-                  <dd>{application.source || "—"}</dd>
-                </div>
-                <div>
-                  <dt>Location</dt>
-                  <dd>{application.location || "—"}</dd>
-                </div>
-                <div>
-                  <dt>Priority</dt>
-                  <dd>{application.priority || "—"}</dd>
-                </div>
-              </dl>
-              {application.job_url && (
-                <a
-                  className="strong-link"
-                  href={application.job_url}
-                  target="_blank"
-                  rel="noreferrer"
+      {(application) => {
+        const {
+          company,
+          role,
+          status,
+          applied_date,
+          source,
+          location,
+          priority,
+          job_url,
+          notes,
+        } = application;
+
+        const details = [
+          { label: "Status", value: <StatusBadge status={status} /> },
+          { label: "Applied date", value: dateLabel(applied_date) },
+          { label: "Source", value: source },
+          { label: "Location", value: location },
+          { label: "Priority", value: priority },
+        ];
+
+        return (
+          <>
+            <Link className="back" to="/applications">
+              ← Applications
+            </Link>
+
+            <PageHeading
+              title={company}
+              description={role}
+              action={
+                <Link
+                  className="button primary"
+                  to={`${applicationPath}/edit`}
                 >
-                  Open job posting
-                </a>
-              )}
-              <div>
-                <h3>Notes</h3>
-                <p className="notes">{application.notes}</p>
-              </div>
-              <ErrorMessage message={error} />
-              <button
-                className="danger align-start"
-                disabled={busy}
-                onClick={() => deleteApplication(application)}
-              >
-                {busy ? "Deleting…" : "Delete application"}
-              </button>
-            </section>
-          </div>
-        </>
-      )}
+                  Edit application
+                </Link>
+              }
+            />
+
+            <div className="stack">
+              <section className="panel stack">
+                <h2>Application details</h2>
+
+                <dl className="details-grid">
+                  {details.map(({ label, value }) => (
+                    <div key={label}>
+                      <dt>{label}</dt>
+                      <dd>{value || "—"}</dd>
+                    </div>
+                  ))}
+                </dl>
+
+                {job_url && (
+                  <a
+                    className="strong-link"
+                    href={job_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    Open job posting
+                  </a>
+                )}
+
+                <div>
+                  <h3>Notes</h3>
+                  <p className="notes">{notes}</p>
+                </div>
+
+                <ErrorMessage message={error} />
+
+                <button
+                  type="button"
+                  className="danger align-start"
+                  disabled={isDeleting}
+                  onClick={() => handleDelete(application)}
+                >
+                  {isDeleting ? "Deleting…" : "Delete application"}
+                </button>
+              </section>
+            </div>
+          </>
+        );
+      }}
     </Resource>
   );
 }

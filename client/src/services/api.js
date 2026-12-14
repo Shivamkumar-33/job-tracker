@@ -1,28 +1,38 @@
 import axios from "axios";
 
-const client = axios.create({ baseURL: "/api", withCredentials: true });
+const client = axios.create({
+  baseURL: "/api",
+  withCredentials: true,
+});
 
 export async function api(path, { method = "GET", data, signal } = {}) {
+  const requestMethod = method.toUpperCase();
+
   try {
     const response = await client.request({
       url: path,
-      method,
+      method: requestMethod,
       data,
       signal,
-      headers: method === "GET" ? undefined : { "X-CSRF-Protection": "1" },
+      headers:
+        requestMethod === "GET"
+          ? undefined
+          : { "X-CSRF-Protection": "1" },
     });
+
     return response.data.data;
-  } catch (error) {
-    if (axios.isCancel(error)) throw error;
-    const status = error.response?.status;
-    if (status === 401 && !path.startsWith("/auth/"))
+  } catch (err) {
+    if (axios.isCancel(err)) throw err;
+
+    const status = err.response?.status;
+    const message =
+      err.response?.data?.message ||
+      "Could not reach Shortlist. Try again.";
+
+    if (status === 401 && !path.startsWith("/auth/")) {
       window.dispatchEvent(new Event("careerpilot:expired"));
-    throw Object.assign(
-      new Error(
-        error.response?.data?.message ||
-          "Could not reach Shortlist. Try again.",
-      ),
-      { status },
-    );
+    }
+
+    throw Object.assign(new Error(message), { status });
   }
 }

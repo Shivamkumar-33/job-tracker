@@ -11,5 +11,10 @@ const dateFormatter = new Intl.DateTimeFormat(undefined, {
 
 export function dateLabel(value) {
   if (!value) return "—";
-  return dateFormatter.format(new Date(`${value}T00:00:00Z`));
+
+  const date = new Date(`${value}T00:00:00Z`);
+
+  return Number.isNaN(date.getTime())
+    ? "—"
+    : dateFormatter.format(date);
 }

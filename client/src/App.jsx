@@ -13,19 +13,25 @@ export default function App() {
   return (
     <>
       <Header />
+
       <Routes>
         <Route index element={<Home />} />
         <Route path="login" element={<Account key="login" />} />
         <Route path="register" element={<Account key="register" register />} />
+
         <Route element={<ProtectedRoute />}>
           <Route element={<DashboardLayout />}>
             <Route path="dashboard" element={<Applications />} />
-            <Route path="applications" element={<Applications />} />
-            <Route path="applications/new" element={<AddApplication />} />
-            <Route path="applications/:id" element={<ApplicationDetails />} />
-            <Route path="applications/:id/edit" element={<EditApplication />} />
+
+            <Route path="applications">
+              <Route index element={<Applications />} />
+              <Route path="new" element={<AddApplication />} />
+              <Route path=":id" element={<ApplicationDetails />} />
+              <Route path=":id/edit" element={<EditApplication />} />
+            </Route>
           </Route>
         </Route>
+
         <Route path="*" element={<NotFound />} />
       </Routes>
     </>

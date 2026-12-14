@@ -1,4 +1,4 @@
-const initial = {
+const INITIAL_FIELDS = {
   company: "",
   role: "",
   status: "Saved",
@@ -12,7 +12,10 @@ const initial = {
 
 export function applicationFields(row) {
   return Object.fromEntries(
-    Object.entries(initial).map(([key, value]) => [key, row?.[key] ?? value]),
+    Object.entries(INITIAL_FIELDS).map(([field, defaultValue]) => [
+      field,
+      row?.[field] ?? defaultValue,
+    ])
   );
 }
 

@@ -4,94 +4,128 @@ import { NavLink, Outlet } from "react-router";
 import { Brand, ErrorMessage } from "../components/ui.jsx";
 import { useAuth } from "../context/AuthContext.jsx";
 
+const THEME_KEY = "shortlist-theme";
+const THEME_QUERY = "(prefers-color-scheme: dark)";
+
 function ThemeToggle() {
   const root = document.documentElement;
-  const [dark, setDark] = useState(() =>
+
+  const [isDark, setIsDark] = useState(() =>
     root.dataset.theme
       ? root.dataset.theme === "dark"
-      : window.matchMedia("(prefers-color-scheme: dark)").matches,
+      : window.matchMedia(THEME_QUERY).matches
   );
 
   useEffect(() => {
-    const system = window.matchMedia("(prefers-color-scheme: dark)");
-    function update() {
-      if (!root.dataset.theme) setDark(system.matches);
+    const systemTheme = window.matchMedia(THEME_QUERY);
+
+    function syncTheme() {
+      if (!root.dataset.theme) {
+        setIsDark(systemTheme.matches);
+      }
     }
-    update();
-    system.addEventListener("change", update);
-    return () => system.removeEventListener("change", update);
+
+    syncTheme();
+    systemTheme.addEventListener("change", syncTheme);
+
+    return () => {
+      systemTheme.removeEventListener("change", syncTheme);
+    };
   }, [root]);
 
-  function toggle() {
-    const theme = dark ? "light" : "dark";
-    root.dataset.theme = theme;
-    setDark(!dark);
+  function toggleTheme() {
+    const nextTheme = isDark ? "light" : "dark";
+
+    root.dataset.theme = nextTheme;
+    setIsDark(nextTheme === "dark");
+
     try {
-      window.localStorage.setItem("shortlist-theme", theme);
+      localStorage.setItem(THEME_KEY, nextTheme);
     } catch {
-      // The chosen mode still applies for this page when storage is unavailable.
+      // Theme remains active when storage is unavailable.
     }
   }
+
+  const ThemeIcon = isDark ? Moon : Sun;
 
   return (
     <button
       type="button"
       className="theme-toggle"
       aria-label="Dark mode"
-      aria-pressed={dark}
-      title={dark ? "Switch to light mode" : "Switch to dark mode"}
-      onClick={toggle}
+      aria-pressed={isDark}
+      title={`Switch to ${isDark ? "light" : "dark"} mode`}
+      onClick={toggleTheme}
     >
-      {dark ? <Moon size={17} aria-hidden /> : <Sun size={17} aria-hidden />}
+      <ThemeIcon size={17} aria-hidden="true" />
     </button>
+  );
+}
+
+function ProfileMenu({ user, logout }) {
+  const [isSigningOut, setIsSigningOut] = useState(false);
+  const [error, setError] = useState("");
+
+  async function handleLogout() {
+    if (isSigningOut) return;
+
+    setError("");
+    setIsSigningOut(true);
+
+    try {
+      await logout();
+    } catch (err) {
+      setError(err?.message || "Failed to log out.");
+    } finally {
+      setIsSigningOut(false);
+    }
+  }
+
+  return (
+    <details className="profile">
+      <summary aria-label="Account">
+        <span className="avatar">
+          {user.name.charAt(0).toUpperCase()}
+        </span>
+      </summary>
+
+      <div className="profile-popover">
+        <strong>{user.name}</strong>
+        <p>{user.email}</p>
+
+        <ErrorMessage message={error} />
+
+        <button
+          type="button"
+          onClick={handleLogout}
+          disabled={isSigningOut}
+        >
+          <LogOut size={16} aria-hidden="true" />
+          {isSigningOut ? "Signing out…" : "Log out"}
+        </button>
+      </div>
+    </details>
   );
 }
 
 export function Header() {
   const { user, logout } = useAuth();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-
-  async function signOut() {
-    setBusy(true);
-    setError("");
-    try {
-      await logout();
-    } catch (error) {
-      setError(error.message);
-    } finally {
-      setBusy(false);
-    }
-  }
 
   return (
     <header className="topbar">
       <div className="header-inner">
         <Brand />
+
         {user && (
           <nav className="workspace-nav" aria-label="Workspace">
             <NavLink to="/dashboard">Dashboard</NavLink>
           </nav>
         )}
+
         <div className="header-actions">
           <ThemeToggle />
-          {user && (
-            <details className="profile">
-              <summary aria-label="Account">
-                <span className="avatar">
-                  {user.name.charAt(0).toUpperCase()}
-                </span>
-              </summary>
-              <div className="profile-popover">
-                <strong>{user.name}</strong>
-                <p>{user.email}</p>
-                <ErrorMessage message={error} />
-                <button type="button" onClick={signOut} disabled={busy}>
-                  <LogOut size={16} /> {busy ? "Signing out…" : "Log out"}
-                </button>
-              </div>
-            </details>
-          )}
+
+          {user && <ProfileMenu user={user} logout={logout} />}
         </div>
       </div>
     </header>

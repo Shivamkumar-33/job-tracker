@@ -11,9 +11,11 @@ export function useFormFields(initial) {
   function bind(field) {
     return {
       value: form[field],
-      onChange(event) {
-        const value = event.target.value;
-        setForm((previous) => ({ ...previous, [field]: value }));
+      onChange: ({ target: { value } }) => {
+        setForm((previous) => ({
+          ...previous,
+          [field]: value,
+        }));
       },
     };
   }

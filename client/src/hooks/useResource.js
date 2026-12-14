@@ -4,29 +4,46 @@ import { api } from "../services/api.js";
 export function useResource(path) {
   const [state, setState] = useState(null);
   const [revision, setRevision] = useState(0);
+
   useEffect(() => {
-    const request = new AbortController();
-    api(path, { signal: request.signal })
-      .then((data) => {
-        if (!request.signal.aborted)
-          setState({ data, error: "", path, revision });
-      })
-      .catch((error) => {
-        if (!request.signal.aborted)
-          setState({
-            data: null,
-            error: error.message,
-            path,
-            revision,
-          });
-      });
-    return () => request.abort();
+    const controller = new AbortController();
+    const { signal } = controller;
+
+    async function fetchResource() {
+      try {
+        const data = await api(path, { signal });
+
+        if (signal.aborted) return;
+
+        setState({ data, error: "", path, revision });
+      } catch (err) {
+        if (signal.aborted) return;
+
+        setState({
+          data: null,
+          error: err.message || "Failed to load resource.",
+          path,
+          revision,
+        });
+      }
+    }
+
+    fetchResource();
+
+    return () => controller.abort();
   }, [path, revision]);
-  const current = state?.path === path && state.revision === revision;
+
+  const isCurrent =
+    state?.path === path && state?.revision === revision;
+
+  function reload() {
+    setRevision((previous) => previous + 1);
+  }
+
   return {
-    data: current ? state.data : null,
-    loading: !current,
-    error: current ? state.error : "",
-    reload: () => setRevision((old) => old + 1),
+    data: isCurrent ? state.data : null,
+    loading: !isCurrent,
+    error: isCurrent ? state.error : "",
+    reload,
   };
 }
