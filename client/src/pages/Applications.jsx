@@ -4,7 +4,6 @@ import { Search } from "lucide-react";
 import {
   AddApplicationLink,
   ApplicationList,
-  EmptyState,
   PageHeading,
   Resource,
 } from "../components/ui.jsx";
@@ -97,11 +96,11 @@ export default function Applications() {
               {items.length ? (
                 <ApplicationList rows={items} />
               ) : (
-                <EmptyState>
+                <p className="empty">
                   {selected || filters.get("search")
                     ? "No applications match these filters."
                     : "No applications yet."}
-                </EmptyState>
+                </p>
               )}
               {(page > 1 || hasNext) && (
                 <nav aria-label="Application pages" className="actions">

@@ -68,10 +68,6 @@ export function StatusBadge({ status }) {
   );
 }
 
-export function EmptyState({ children }) {
-  return <p className="empty">{children}</p>;
-}
-
 export function ApplicationList({ rows }) {
   return (
     <div className="application-list">

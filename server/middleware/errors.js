@@ -6,8 +6,8 @@ export function send(res, data, status = 200) {
   return res.status(status).json({ success: true, data });
 }
 
-export function found(row, label = "Application") {
-  if (!row) fail(404, `${label} not found.`);
+export function found(row) {
+  if (!row) fail(404, "Application not found.");
   return row;
 }
 

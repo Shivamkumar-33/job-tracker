@@ -159,7 +159,6 @@ h3 {
   font-weight: 680;
 }
 p,
-time,
 .muted {
   color: var(--muted);
 }
@@ -422,9 +421,6 @@ time,
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 15px;
   max-width: 850px;
-}
-.panel > .form-grid {
-  margin-top: 15px;
 }
 .full {
   grid-column: 1 / -1;
