@@ -2,20 +2,29 @@ import { createDatabasePool } from "../config/database.js";
 import { migrate } from "./migrate.js";
 
 let pool;
+
 try {
   pool = createDatabasePool("MIGRATION_DATABASE_URL");
+
   const applied = await migrate(pool);
-  console.log(
-    applied.length
-      ? `Applied: ${applied.join(", ")}`
-      : "Database is up to date.",
-  );
+
+  if (applied.length) {
+    console.log(`Applied: ${applied.join(", ")}`);
+  } else {
+    console.log("Database is up to date.");
+  }
 } catch (error) {
   console.error(
-    "Database migration failed.",
+    "Database migration failed:",
     error.code || "Check migration configuration.",
   );
+
   process.exitCode = 1;
 } finally {
-  await pool?.end();
+  try {
+    await pool?.end();
+  } catch (error) {
+    console.error("Database connection cleanup failed:", error.code);
+    process.exitCode = 1;
+  }
 }
