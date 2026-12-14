@@ -5,6 +5,7 @@ export const statuses = [
   "Offered",
   "Rejected",
 ];
+
 export const sources = [
   "LinkedIn",
   "Naukri",
@@ -13,4 +14,9 @@ export const sources = [
   "Company website",
   "Other",
 ];
-export const priorities = ["Low", "Medium", "High"];
+
+export const priorities = [
+  "Low",
+  "Medium",
+  "High",
+];

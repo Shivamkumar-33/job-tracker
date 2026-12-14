@@ -8,52 +8,79 @@ import {
 } from "../database/applications.js";
 import { fail, found, send } from "../middleware/errors.js";
 
+const IDEMPOTENCY_KEY_PATTERN = /^[a-zA-Z0-9_-]{1,128}$/;
+
 export async function list(req, res) {
-  const rows = await listApplications(req.user.id, req.validated.query);
-  return send(res, rows);
+  const applications = await listApplications(
+    req.user.id,
+    req.validated.query
+  );
+
+  return send(res, applications);
 }
 
 export async function stats(req, res) {
   const summary = await getApplicationStats(req.user.id);
+
   return send(res, summary);
 }
 
 export async function get(req, res) {
-  const row = await getApplication(req.user.id, req.validated.params.id);
-  return send(res, found(row));
+  const application = await getApplication(
+    req.user.id,
+    req.validated.params.id
+  );
+
+  return send(res, found(application));
 }
 
 export async function create(req, res) {
   const requestKey = req.get("Idempotency-Key");
-  if (requestKey !== undefined && !/^[a-zA-Z0-9_-]{1,128}$/.test(requestKey)) {
+
+  if (
+    requestKey !== undefined &&
+    !IDEMPOTENCY_KEY_PATTERN.test(requestKey)
+  ) {
     fail(400, "Send a valid Idempotency-Key.");
   }
+
   const { application, conflict } = await createApplication(
     req.user.id,
     req.validated.body,
-    requestKey,
+    requestKey
   );
-  if (conflict)
+
+  if (conflict) {
     fail(
       409,
-      "This Idempotency-Key was used with different application details.",
+      "This Idempotency-Key was used with different application details."
     );
-  if (!application)
+  }
+
+  if (!application) {
     fail(410, "The application created with this Idempotency-Key was deleted.");
+  }
+
   return send(res, application, 201);
 }
 
 export async function update(req, res) {
-  const row = await updateApplication(
+  const application = await updateApplication(
     req.user.id,
     req.validated.params.id,
-    req.validated.body,
+    req.validated.body
   );
-  return send(res, found(row));
+
+  return send(res, found(application));
 }
 
 export async function remove(req, res) {
-  const row = await deleteApplication(req.user.id, req.validated.params.id);
-  found(row);
+  const application = await deleteApplication(
+    req.user.id,
+    req.validated.params.id
+  );
+
+  found(application);
+
   return send(res, null);
 }

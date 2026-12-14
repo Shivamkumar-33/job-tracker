@@ -4,12 +4,17 @@ import { validate } from "../middleware/validate.js";
 import * as schema from "../validators/schemas.js";
 
 const router = Router();
-const id = validate("params", schema.idParams);
+
+const validateId = validate("params", schema.idParams);
+const validateApplication = validate("body", schema.application);
+
 router.get("/", validate("query", schema.listQuery), controller.list);
 router.get("/stats", controller.stats);
-router.post("/", validate("body", schema.application), controller.create);
-router.get("/:id", id, controller.get);
-router.put("/:id", id, validate("body", schema.application), controller.update);
-router.delete("/:id", id, controller.remove);
+
+router.post("/", validateApplication, controller.create);
+
+router.get("/:id", validateId, controller.get);
+router.put("/:id", validateId, validateApplication, controller.update);
+router.delete("/:id", validateId, controller.remove);
 
 export default router;

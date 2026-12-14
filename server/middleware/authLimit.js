@@ -3,56 +3,85 @@ import { rateLimit, ipKeyGenerator } from "express-rate-limit";
 import { pool } from "../config/db.js";
 import { fail } from "./errors.js";
 
-const windowMs = 15 * 60 * 1000;
+const WINDOW_MS = 15 * 60 * 1000;
+const MAX_ATTEMPTS = 20;
 
 export function authLimit(scope) {
   return rateLimit({
-    windowMs,
-    limit: 20,
+    windowMs: WINDOW_MS,
+    limit: MAX_ATTEMPTS,
     standardHeaders: "draft-8",
     legacyHeaders: false,
     skipSuccessfulRequests: scope === "login",
+    passOnStoreError: false,
+
     keyGenerator(req) {
       const network = ipKeyGenerator(req.ip);
-      const window = Math.floor(Date.now() / windowMs);
+      const windowId = Math.floor(Date.now() / WINDOW_MS);
+
       const digest = createHmac("sha256", process.env.JWT_SECRET)
-        .update(scope + ":" + network)
+        .update(`${scope}:${network}`)
         .digest("hex");
-      return `${digest}:${window}`;
+
+      return `${digest}:${windowId}`;
     },
+
     store: {
       prefix: scope,
+
       async increment(key) {
-        const resetTime = new Date((Number(key.split(":")[1]) + 1) * windowMs);
-        await pool.query(
-          "DELETE FROM app_private.auth_limits WHERE expires_at < now() - interval '1 minute'",
-        );
+        const windowId = Number(key.split(":")[1]);
+        const resetTime = new Date((windowId + 1) * WINDOW_MS);
+
+        await pool.query(`
+          DELETE FROM app_private.auth_limits
+          WHERE expires_at < now() - interval '1 minute'
+        `);
+
         const {
           rows: [row],
         } = await pool.query(
-          `INSERT INTO app_private.auth_limits AS a (bucket, hits, expires_at)
-           VALUES ($1, 1, $2) ON CONFLICT (bucket)
-           DO UPDATE SET hits = a.hits + 1 RETURNING hits`,
-          [key, resetTime],
+          `INSERT INTO app_private.auth_limits AS limits (
+            bucket,
+            hits,
+            expires_at
+          )
+          VALUES ($1, 1, $2)
+          ON CONFLICT (bucket)
+          DO UPDATE SET hits = limits.hits + 1
+          RETURNING hits`,
+          [key, resetTime]
         );
-        if (row.hits === 21)
-          console.warn("Authentication limit reached", scope);
-        return { totalHits: row.hits, resetTime };
+
+        const totalHits = Number(row.hits);
+
+        if (totalHits === MAX_ATTEMPTS + 1) {
+          console.warn("Authentication limit reached:", scope);
+        }
+
+        return { totalHits, resetTime };
       },
+
       async decrement(key) {
         await pool.query(
-          "UPDATE app_private.auth_limits SET hits = greatest(0, hits - 1) WHERE bucket = $1",
-          [key],
+          `UPDATE app_private.auth_limits
+           SET hits = greatest(0, hits - 1)
+           WHERE bucket = $1`,
+          [key]
         );
       },
+
       async resetKey(key) {
         await pool.query(
-          "DELETE FROM app_private.auth_limits WHERE bucket = $1",
-          [key],
+          `DELETE FROM app_private.auth_limits
+           WHERE bucket = $1`,
+          [key]
         );
       },
     },
-    handler: () =>
-      fail(429, "Too many authentication attempts. Try again later."),
+
+    handler() {
+      fail(429, "Too many authentication attempts. Try again later.");
+    },
   });
 }

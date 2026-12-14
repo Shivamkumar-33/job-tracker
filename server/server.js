@@ -1,15 +1,56 @@
 import { app } from "./app.js";
 import { pool, verifyRuntimeDatabase } from "./config/db.js";
 
-await verifyRuntimeDatabase();
 const port = Number(process.env.PORT || 3000);
-const host = process.env.NODE_ENV === "production" ? "0.0.0.0" : "127.0.0.1";
-const server = app.listen(port, host, () =>
-  console.log(`CareerPilot listening on port ${port}`),
-);
+const isProduction = process.env.NODE_ENV === "production";
+const host = isProduction ? "0.0.0.0" : "127.0.0.1";
 
-function shutdown() {
-  server.close(() => pool.end());
+if (!Number.isInteger(port) || port < 1 || port > 65535) {
+  throw new Error("PORT must be a valid port number.");
 }
-process.once("SIGTERM", shutdown);
-process.once("SIGINT", shutdown);
+
+await verifyRuntimeDatabase();
+
+const server = app.listen(port, host, () => {
+  console.log(`CareerPilot listening on port ${port}`);
+});
+
+let isShuttingDown = false;
+
+function shutdown(signal) {
+  if (isShuttingDown) return;
+
+  isShuttingDown = true;
+  console.log(`${signal} received. Shutting down server...`);
+
+  const timeout = setTimeout(() => {
+    console.error("Graceful shutdown timed out.");
+    process.exit(1);
+  }, 10_000);
+
+  timeout.unref();
+
+  server.close(async (error) => {
+    try {
+      await pool.end();
+
+      if (error) throw error;
+
+      console.log("Server and database connections closed.");
+      process.exitCode = 0;
+    } catch (error) {
+      console.error("Shutdown failed:", error.message);
+      process.exitCode = 1;
+    } finally {
+      clearTimeout(timeout);
+    }
+  });
+}
+
+server.on("error", (error) => {
+  console.error("Server failed:", error.message);
+  shutdown("Server error");
+});
+
+process.once("SIGTERM", () => shutdown("SIGTERM"));
+process.once("SIGINT", () => shutdown("SIGINT"));

@@ -4,79 +4,121 @@ import express from "express";
 import cors from "cors";
 import helmet from "helmet";
 import cookieParser from "cookie-parser";
+
 import { pool } from "./config/db.js";
 import { requireUser } from "./middleware/auth.js";
 import { errorHandler, fail, send } from "./middleware/errors.js";
 import authRoutes from "./routes/authRoutes.js";
 import applicationRoutes from "./routes/applicationRoutes.js";
 
-const origins = (
-  process.env.FRONTEND_ORIGIN ||
-  process.env.RENDER_EXTERNAL_URL ||
-  ""
-)
-  .split(",")
-  .map((origin) => origin.trim())
-  .filter(Boolean);
-if (!origins.length)
+const isProduction = process.env.NODE_ENV === "production";
+
+const allowedOrigins = new Set(
+  (process.env.FRONTEND_ORIGIN || process.env.RENDER_EXTERNAL_URL || "")
+    .split(",")
+    .map((origin) => origin.trim())
+    .filter(Boolean),
+);
+
+const trustProxy = Number(process.env.TRUST_PROXY ?? 0);
+const safeMethods = new Set(["GET", "HEAD", "OPTIONS"]);
+
+if (!allowedOrigins.size) {
   throw new Error("Set FRONTEND_ORIGIN to the allowed application origin.");
-const allowedOrigins = new Set(origins);
-const production = process.env.NODE_ENV === "production";
+}
+
+if (!Number.isInteger(trustProxy) || trustProxy < 0) {
+  throw new Error("TRUST_PROXY must be a non-negative integer.");
+}
+
 const app = express();
-app.set("trust proxy", Number(process.env.TRUST_PROXY || 0));
+
+app.disable("x-powered-by");
+app.set("trust proxy", trustProxy);
+
+// Security headers
 app.use(
   helmet({
     contentSecurityPolicy: {
       directives: {
-        upgradeInsecureRequests: production ? [] : null,
+        upgradeInsecureRequests: isProduction ? [] : null,
         styleSrcAttr: ["'unsafe-inline'"],
       },
     },
-    strictTransportSecurity: production,
+    strictTransportSecurity: isProduction,
   }),
 );
+
+// Prevent caching of API responses
 app.use("/api", (req, res, next) => {
   res.set("Cache-Control", "no-store");
   next();
 });
+
+// Cross-origin requests
 app.use(
   "/api",
   cors({
-    origin: (origin, done) => done(null, allowedOrigins.has(origin)),
+    origin(origin, callback) {
+      callback(null, allowedOrigins.has(origin));
+    },
     credentials: true,
   }),
 );
+
+// CSRF protection for state-changing requests
 app.use("/api", (req, res, next) => {
-  if (
-    !["GET", "HEAD", "OPTIONS"].includes(req.method) &&
-    (!allowedOrigins.has(req.get("Origin")) ||
-      req.get("X-CSRF-Protection") !== "1")
-  ) {
-    fail(403, "Request origin could not be verified.");
+  const isSafeMethod = safeMethods.has(req.method);
+  const isAllowedOrigin = allowedOrigins.has(req.get("Origin"));
+  const hasCsrfHeader = req.get("X-CSRF-Protection") === "1";
+
+  if (!isSafeMethod && (!isAllowedOrigin || !hasCsrfHeader)) {
+    return fail(403, "Request origin could not be verified.");
   }
+
   next();
 });
-app.use(express.json({ limit: "32kb" }), cookieParser());
+
+// Request parsing
+app.use("/api", express.json({ limit: "32kb" }), cookieParser());
+
+// Health check
 app.get("/api/health", async (req, res) => {
   try {
     await pool.query("SELECT 1");
   } catch {
     fail(503, "Database unavailable.");
   }
+
   return send(res, { status: "ok" });
 });
+
+// API routes
 app.use("/api/auth", authRoutes);
 app.use("/api/applications", requireUser, applicationRoutes);
-app.use("/api", () => fail(404, "API endpoint not found."));
 
-const dist = fileURLToPath(new URL("../client/dist/", import.meta.url));
-const index = fileURLToPath(
+app.use("/api", () => {
+  fail(404, "API endpoint not found.");
+});
+
+// Serve the production frontend
+const distPath = fileURLToPath(
+  new URL("../client/dist/", import.meta.url),
+);
+
+const indexPath = fileURLToPath(
   new URL("../client/dist/index.html", import.meta.url),
 );
-if (existsSync(index)) {
-  app.use(express.static(dist));
-  app.get("/{*path}", (req, res) => res.sendFile(index));
+
+if (existsSync(indexPath)) {
+  app.use(express.static(distPath));
+
+  app.get("/{*path}", (req, res) => {
+    res.sendFile(indexPath);
+  });
 }
+
+// Central error handler
 app.use(errorHandler);
 
 export { app };
