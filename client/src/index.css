@@ -212,8 +212,6 @@ time,
   border-radius: 8px;
   margin-bottom: 12px;
   overflow-wrap: anywhere;
-}
-.error {
   color: var(--danger-text);
   background: var(--danger-surface);
 }

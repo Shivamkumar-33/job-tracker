@@ -111,8 +111,19 @@ test("CareerPilot account isolation, CRUD, filters, and status counts", async (t
         );
         assert.equal(state.private_schema, null);
         await fresh.query("DROP TABLE public.users");
+        const holder = await fresh.connect();
+        try {
+          await holder.query("BEGIN");
+          await holder.query("SELECT pg_advisory_xact_lock(631631, 739247)");
+          await assert.rejects(migrate(fresh), { code: "55P03" });
+        } finally {
+          await holder.query("ROLLBACK");
+          holder.release();
+        }
         const results = await Promise.all([migrate(fresh), migrate(fresh)]);
-        assert.deepEqual(results.map((result) => result.length).sort(), [0, 2]);
+        const [skipped, applied] = results.sort((a, b) => a.length - b.length);
+        assert.deepEqual(skipped, []);
+        assert.equal(applied.at(-1), "005_application_create_keys.sql");
         assert.deepEqual(await migrate(fresh), []);
         const { stdout } = await run(
           process.execPath,
@@ -160,7 +171,9 @@ test("CareerPilot account isolation, CRUD, filters, and status counts", async (t
           'Existing notes', 'https://example.test', 'Referral', 'Remote', 'High',
           '2024-01-02T00:00:00Z', '2024-01-03T00:00:00Z' FROM users
       `);
-        assert.equal((await migrate(legacy)).length, 2);
+        assert.ok(
+          (await migrate(legacy)).includes("005_application_create_keys.sql"),
+        );
         const {
           rows: [record],
         } = await legacy.query(`
@@ -271,8 +284,8 @@ test("CareerPilot account isolation, CRUD, filters, and status counts", async (t
     undefined,
     legacyCookie,
   );
-  assert.equal(upgraded.data[0].role, "Developer");
-  assert.equal(upgraded.data[0].user_id, legacyLogin.data.id);
+  assert.equal(upgraded.data.items[0].role, "Developer");
+  assert.equal(upgraded.data.items[0].user_id, legacyLogin.data.id);
   await call(400, "/applications/1", "GET", undefined, legacyCookie);
   const password = "careerpilot-test-password";
   const account = {
@@ -289,6 +302,52 @@ test("CareerPilot account isolation, CRUD, filters, and status counts", async (t
     ...account,
     confirm_password: "wrong",
   });
+  const nativeFetch = globalThis.fetch;
+  let deliveredCode;
+  process.env.RESEND_API_KEY = "test-only";
+  process.env.SIGNUP_EMAIL_FROM = "test@example.test";
+  t.mock.method(globalThis, "fetch", (url, options) => {
+    if (url !== "https://api.resend.com/emails")
+      return nativeFetch(url, options);
+    deliveredCode = JSON.parse(options.body).text.match(/\b\d{8}\b/)[0];
+    return Promise.resolve({ ok: true });
+  });
+  async function verification(email) {
+    const { data } = await call(202, "/auth/register/code", "POST", { email });
+    return { challenge: data.challenge, code: deliveredCode };
+  }
+  Object.assign(account, await verification(account.email));
+  const incorrectCode = account.code === "00000000" ? "00000001" : "00000000";
+  await call(400, "/auth/register", "POST", {
+    ...account,
+    code: incorrectCode,
+  });
+  await t.test(
+    "signup rolls back the account if session creation fails",
+    async () => {
+      const owner = new pg.Pool({ connectionString: upgradeUrl.toString() });
+      try {
+        await owner.query(
+          "ALTER TABLE app_private.auth_sessions ADD CONSTRAINT simulate_write_failure CHECK (false) NOT VALID",
+        );
+        const failed = await call(500, "/auth/register", "POST", account);
+        assert.equal(failed.cookie, null);
+        const result = await owner.query(
+          "SELECT id FROM app_private.users WHERE email = $1",
+          ["alice@example.test"],
+        );
+        assert.equal(result.rowCount, 0);
+      } finally {
+        try {
+          await owner.query(
+            "ALTER TABLE app_private.auth_sessions DROP CONSTRAINT IF EXISTS simulate_write_failure",
+          );
+        } finally {
+          await owner.end();
+        }
+      }
+    },
+  );
   const registered = await call(201, "/auth/register", "POST", account);
   const publicUser = {
     id: registered.data.id,
@@ -321,6 +380,7 @@ test("CareerPilot account isolation, CRUD, filters, and status counts", async (t
       ...account,
       name: "Bob Example",
       email: "bob@example.test",
+      ...(await verification("bob@example.test")),
     })
   ).cookie.split(";")[0];
   assert.deepEqual(
@@ -378,8 +438,30 @@ test("CareerPilot account isolation, CRUD, filters, and status counts", async (t
     )
   ).data;
   const item = `/applications/${main.id}`;
+  await t.test(
+    "an invalid status change preserves the saved application",
+    async () => {
+      const path = `/applications/${saved.id}`;
+      await call(400, path, "PUT", { ...applied, applied_date: null }, alice);
+      assert.deepEqual(
+        (await call(200, path, "GET", undefined, alice)).data,
+        saved,
+      );
+    },
+  );
+  await t.test(
+    "anonymous users cannot read counts or update an application",
+    async () => {
+      await call(401, "/applications/stats");
+      await call(401, item, "PUT", applied);
+      assert.deepEqual(
+        (await call(200, item, "GET", undefined, alice)).data,
+        main,
+      );
+    },
+  );
   assert.deepEqual(
-    (await call(200, "/applications", "GET", undefined, bob)).data,
+    (await call(200, "/applications", "GET", undefined, bob)).data.items,
     [],
   );
   for (const method of ["GET", "PUT", "DELETE"])
@@ -394,15 +476,27 @@ test("CareerPilot account isolation, CRUD, filters, and status counts", async (t
     )
   ).data;
   assert.deepEqual(
-    normalized.map(({ id }) => id),
+    normalized.items.map(({ id }) => id),
     [main.id, newer.id],
   );
   assert.equal(
     (await call(200, "/applications?search=%25", "GET", undefined, alice)).data
-      .length,
+      .items.length,
     0,
   );
   await call(400, "/applications?sort=invalid", "GET", undefined, alice);
+  for (const page of [1, 2]) {
+    const { data } = await call(
+      200,
+      `/applications?search=north&sort=oldest&limit=1&page=${page}`,
+      "GET",
+      undefined,
+      alice,
+    );
+    assert.equal(data.items[0].id, page === 1 ? main.id : newer.id);
+    assert.equal(data.hasNext, page === 1);
+    assert.equal("notes" in data.items[0], false);
+  }
   await call(
     400,
     `/applications/${saved.id}`,
@@ -428,8 +522,53 @@ test("CareerPilot account isolation, CRUD, filters, and status counts", async (t
   );
   await call(200, item, "DELETE", undefined, alice);
   await call(404, item, "GET", undefined, alice);
+  await t.test(
+    "create keys serialize retries and are scoped to the account",
+    async () => {
+      const headers = { "Idempotency-Key": "test-create-retry" };
+      const post = (
+        status,
+        body = applied,
+        cookie = alice,
+        keyHeaders = headers,
+      ) => call(status, "/applications", "POST", body, cookie, keyHeaders);
+      await post(400, applied, alice, { "Idempotency-Key": "invalid key" });
+      const [first, retry] = await Promise.all([post(201), post(201)]);
+      assert.deepEqual(retry.data, first.data);
+      assert.equal((await post(201)).data.id, first.data.id);
+      await post(409, { ...applied, role: "Different role" });
+
+      const other = await post(201, applied, bob);
+      assert.notEqual(other.data.id, first.data.id);
+      assert.equal(
+        (await call(200, "/applications/stats", "GET", undefined, alice)).data
+          .total,
+        3,
+      );
+      await call(
+        200,
+        `/applications/${first.data.id}`,
+        "DELETE",
+        undefined,
+        alice,
+      );
+      await post(410);
+    },
+  );
   assert.match(
     (await call(200, "/auth/logout", "POST", undefined, alice)).cookie,
     /careerpilot_session=;/,
   );
+  await call(401, "/auth/me", "GET", undefined, alice);
+  await call(
+    200,
+    "/auth/me",
+    "GET",
+    undefined,
+    registered.cookie.split(";")[0],
+  );
+  // Two incorrect passwords above count. Successful logins release their slots.
+  for (let i = 0; i < 18; i++) await call(400, "/auth/login", "POST", {});
+  await call(429, "/auth/login", "POST", {});
+  await verification(account.email);
 });

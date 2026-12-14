@@ -15,6 +15,7 @@ export default function ApplicationForm({ row, onSave }) {
   const [error, setError] = useState("");
   async function submit(event) {
     event.preventDefault();
+    if (busy) return;
     setError("");
     setBusy(true);
     try {

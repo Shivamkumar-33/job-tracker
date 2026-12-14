@@ -5,18 +5,19 @@ import { api } from "../services/api.js";
 
 export default function AddApplication() {
   const navigate = useNavigate();
+
+  async function saveApplication(data) {
+    const application = await api("/applications", { method: "POST", data });
+    navigate(`/applications/${application.id}`);
+  }
+
   return (
     <>
       <PageHeading
         title="Add application"
         description="Record a role you’re interested in or have already applied to."
       />
-      <ApplicationForm
-        onSave={async (data) => {
-          const row = await api("/applications", { method: "POST", data });
-          navigate(`/applications/${row.id}`);
-        }}
-      />
+      <ApplicationForm onSave={saveApplication} />
     </>
   );
 }

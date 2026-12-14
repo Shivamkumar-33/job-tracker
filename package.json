@@ -14,8 +14,9 @@
     "build": "npm run build -w @careerpilot/client",
     "db:setup": "npm run db:setup -w @careerpilot/server",
     "test": "npm test -w @careerpilot/server",
-    "lint": "eslint client/src server",
-    "format": "prettier --write client/src server"
+    "test:browser": "npm run build && node --test client/tests/*.browser.mjs",
+    "lint": "eslint client/src server shared",
+    "format": "prettier --write client/src server shared"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

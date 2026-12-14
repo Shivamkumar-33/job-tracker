@@ -7,19 +7,20 @@ import { useResource } from "../hooks/useResource.js";
 export default function EditApplication() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const resource = useResource(`/applications/${id}`);
+  const applicationPath = `/applications/${id}`;
+  const resource = useResource(applicationPath);
+
+  async function saveApplication(data) {
+    await api(applicationPath, { method: "PUT", data });
+    navigate(applicationPath);
+  }
+
   return (
     <>
       <PageHeading title="Edit application" />
       <Resource resource={resource}>
         {(row) => (
-          <ApplicationForm
-            row={row}
-            onSave={async (data) => {
-              await api(`/applications/${id}`, { method: "PUT", data });
-              navigate(`/applications/${id}`);
-            }}
-          />
+          <ApplicationForm key={id} row={row} onSave={saveApplication} />
         )}
       </Resource>
     </>

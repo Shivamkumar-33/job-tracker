@@ -2,6 +2,7 @@ import js from "@eslint/js";
 
 export default [
   { ignores: ["**/dist/**", ".local-run/**"] },
+  { files: ["shared/**/*.mjs"], rules: js.configs.recommended.rules },
   {
     files: ["server/**/*.js"],
     rules: js.configs.recommended.rules,

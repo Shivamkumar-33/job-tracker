@@ -17,7 +17,7 @@ export default function Applications() {
   const [filters, setFilters] = useSearchParams();
   const deferred = useDeferredValue(filters);
   const apiFilters = new URLSearchParams();
-  for (const key of ["search", "status", "sort"])
+  for (const key of ["search", "status", "sort", "page"])
     if (deferred.get(key)) apiFilters.set(key, deferred.get(key));
   const resource = useResource(`/applications?${apiFilters}`);
   const summary = useResource("/applications/stats");
@@ -26,6 +26,7 @@ export default function Applications() {
   function setFilter(key, value) {
     // The browser URL can update before React renders the new filters.
     const next = new URLSearchParams(window.location.search);
+    if (key !== "page") next.delete("page");
     if (value) next.set(key, value);
     else next.delete(key);
     setFilters(next, { replace: true });
@@ -91,16 +92,36 @@ export default function Applications() {
           </button>
         </div>
         <Resource resource={resource}>
-          {(rows) => {
-            if (rows.length) return <ApplicationList rows={rows} />;
-            return (
-              <EmptyState>
-                {selected || filters.get("search")
-                  ? "No applications match these filters."
-                  : "No applications yet."}
-              </EmptyState>
-            );
-          }}
+          {({ items, hasNext, page }) => (
+            <>
+              {items.length ? (
+                <ApplicationList rows={items} />
+              ) : (
+                <EmptyState>
+                  {selected || filters.get("search")
+                    ? "No applications match these filters."
+                    : "No applications yet."}
+                </EmptyState>
+              )}
+              {(page > 1 || hasNext) && (
+                <nav aria-label="Application pages" className="actions">
+                  <button
+                    disabled={page === 1}
+                    onClick={() => setFilter("page", page - 1)}
+                  >
+                    Previous
+                  </button>
+                  <span>Page {page}</span>
+                  <button
+                    disabled={!hasNext}
+                    onClick={() => setFilter("page", page + 1)}
+                  >
+                    Next
+                  </button>
+                </nav>
+              )}
+            </>
+          )}
         </Resource>
       </section>
     </>

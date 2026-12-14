@@ -6,7 +6,7 @@ import {
   listApplications,
   updateApplication,
 } from "../database/applications.js";
-import { found, send } from "../middleware/errors.js";
+import { fail, found, send } from "../middleware/errors.js";
 
 export async function list(req, res) {
   const rows = await listApplications(req.user.id, req.validated.query);
@@ -24,8 +24,23 @@ export async function get(req, res) {
 }
 
 export async function create(req, res) {
-  const row = await createApplication(req.user.id, req.validated.body);
-  return send(res, row, 201);
+  const requestKey = req.get("Idempotency-Key");
+  if (requestKey !== undefined && !/^[a-zA-Z0-9_-]{1,128}$/.test(requestKey)) {
+    fail(400, "Send a valid Idempotency-Key.");
+  }
+  const { application, conflict } = await createApplication(
+    req.user.id,
+    req.validated.body,
+    requestKey,
+  );
+  if (conflict)
+    fail(
+      409,
+      "This Idempotency-Key was used with different application details.",
+    );
+  if (!application)
+    fail(410, "The application created with this Idempotency-Key was deleted.");
+  return send(res, application, 201);
 }
 
 export async function update(req, res) {

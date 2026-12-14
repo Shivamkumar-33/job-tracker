@@ -12,11 +12,17 @@ import { api } from "../services/api.js";
 
 export default function ApplicationDetails() {
   const { id } = useParams();
+  return <ApplicationDetailsContent key={id} id={id} />;
+}
+
+function ApplicationDetailsContent({ id }) {
   const navigate = useNavigate();
-  const row = useResource(`/applications/${id}`);
+  const applicationPath = `/applications/${id}`;
+  const resource = useResource(applicationPath);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  async function remove(application) {
+  async function deleteApplication(application) {
+    if (busy) return;
     if (
       !window.confirm(
         `Delete your ${application.role} application at ${application.company}?`,
@@ -26,7 +32,7 @@ export default function ApplicationDetails() {
     setBusy(true);
     setError("");
     try {
-      await api(`/applications/${id}`, { method: "DELETE" });
+      await api(applicationPath, { method: "DELETE" });
       navigate("/applications");
     } catch (error) {
       setError(error.message);
@@ -35,7 +41,7 @@ export default function ApplicationDetails() {
     }
   }
   return (
-    <Resource resource={row}>
+    <Resource resource={resource}>
       {(application) => (
         <>
           <Link className="back" to="/applications">
@@ -45,7 +51,7 @@ export default function ApplicationDetails() {
             title={application.company}
             description={application.role}
             action={
-              <Link className="button primary" to={`/applications/${id}/edit`}>
+              <Link className="button primary" to={`${applicationPath}/edit`}>
                 Edit application
               </Link>
             }
@@ -95,7 +101,7 @@ export default function ApplicationDetails() {
               <button
                 className="danger align-start"
                 disabled={busy}
-                onClick={() => remove(application)}
+                onClick={() => deleteApplication(application)}
               >
                 {busy ? "Deleting…" : "Delete application"}
               </button>

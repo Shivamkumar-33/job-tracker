@@ -1,5 +1,6 @@
 import bcrypt from "bcrypt";
 import { pool } from "../config/db.js";
+import { createSession } from "../middleware/auth.js";
 import { fail } from "../middleware/errors.js";
 
 const passwordCost = 12;
@@ -10,16 +11,31 @@ const missingUserHash = await bcrypt.hash(
 
 export async function registerAccount({ name, email, password }) {
   const hash = await bcrypt.hash(password, passwordCost);
-  const {
-    rows: [user],
-  } = await pool.query(
-    `
-    INSERT INTO app_private.users (name, email, password_hash) VALUES ($1, $2, $3)
-    ON CONFLICT (email) DO NOTHING RETURNING id, name, email`,
-    [name, email, hash],
-  );
-  if (!user) fail(409, "An account already uses that email.");
-  return user;
+  const client = await pool.connect();
+  let rollbackError;
+  try {
+    await client.query("BEGIN");
+    const {
+      rows: [user],
+    } = await client.query(
+      `INSERT INTO app_private.users (name, email, password_hash) VALUES ($1, $2, $3)
+       ON CONFLICT (email) DO NOTHING RETURNING id, name, email`,
+      [name, email, hash],
+    );
+    if (!user) fail(409, "An account already uses that email.");
+    const token = await createSession(user.id, client);
+    await client.query("COMMIT");
+    return { user, token };
+  } catch (error) {
+    try {
+      await client.query("ROLLBACK");
+    } catch (cause) {
+      rollbackError = cause;
+    }
+    throw error;
+  } finally {
+    client.release(rollbackError);
+  }
 }
 
 export async function authenticateAccount({ email, password }) {

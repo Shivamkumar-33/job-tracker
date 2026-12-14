@@ -31,4 +31,13 @@ export async function verifyRuntimeDatabase() {
   }
   await pool.query("SELECT id FROM app_private.users LIMIT 0");
   await pool.query("SELECT id FROM app_private.applications LIMIT 0");
+  await pool.query(
+    "SELECT user_id, request_key, request_hash, application_id FROM app_private.application_create_keys LIMIT 0",
+  );
+  await pool.query(
+    "SELECT user_id, refresh_token_hash, expires_at FROM app_private.auth_sessions LIMIT 0",
+  );
+  await pool.query(
+    "SELECT bucket, hits, expires_at FROM app_private.auth_limits LIMIT 0",
+  );
 }

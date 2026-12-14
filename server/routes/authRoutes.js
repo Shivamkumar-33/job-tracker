@@ -1,29 +1,27 @@
 import { Router } from "express";
-import { rateLimit } from "express-rate-limit";
+import { authLimit } from "../middleware/authLimit.js";
 import * as controller from "../controllers/authController.js";
 import { requireUser } from "../middleware/auth.js";
-import { fail } from "../middleware/errors.js";
 import { validate } from "../middleware/validate.js";
 import * as schema from "../validators/schemas.js";
 
 const router = Router();
-const authLimit = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  limit: 20,
-  standardHeaders: "draft-8",
-  legacyHeaders: false,
-  handler: () =>
-    fail(429, "Too many authentication attempts. Try again later."),
-});
+const signupLimit = authLimit("signup");
+router.post(
+  "/register/code",
+  signupLimit,
+  validate("body", schema.login.pick({ email: true })),
+  controller.startRegistration,
+);
 router.post(
   "/register",
-  authLimit,
+  signupLimit,
   validate("body", schema.registration),
   controller.register,
 );
 router.post(
   "/login",
-  authLimit,
+  authLimit("login"),
   validate("body", schema.login),
   controller.login,
 );

@@ -3,6 +3,7 @@ import { Link, Navigate, useLocation } from "react-router";
 import { ErrorMessage } from "../components/ui.jsx";
 import { useAuth } from "../context/AuthContext.jsx";
 import { useFormFields } from "../hooks/useFormFields.js";
+import { api } from "../services/api.js";
 
 export default function Account({ register = false }) {
   const { user, authenticate, error: sessionError, retry } = useAuth();
@@ -15,19 +16,43 @@ export default function Account({ register = false }) {
   });
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  if (user)
-    return <Navigate to={location.state?.from || "/dashboard"} replace />;
+  const [challenge, setChallenge] = useState("");
+  const [code, setCode] = useState("");
+  const verifyingEmail = register && Boolean(challenge);
+  const submitLabel = verifyingEmail
+    ? "Create account"
+    : "Send verification code";
+  if (user) {
+    const from = location.state?.from;
+    const destination =
+      typeof from === "string" &&
+      /^\/(?:dashboard|applications)(?:[/?#]|$)/i.test(from)
+        ? from
+        : "/dashboard";
+    return <Navigate to={destination} replace />;
+  }
 
   async function submit(event) {
     event.preventDefault();
+    if (busy || user === undefined) return;
     setError("");
-    if (register && form.password !== form.confirm_password)
+    if (verifyingEmail && form.password !== form.confirm_password)
       return setError("Passwords must match.");
     setBusy(true);
     try {
+      if (register && !challenge) {
+        const result = await api("/auth/register/code", {
+          method: "POST",
+          data: { email: form.email },
+        });
+        setChallenge(result.challenge);
+        return;
+      }
       await authenticate(
         register ? "register" : "login",
-        register ? form : { email: form.email, password: form.password },
+        register
+          ? { ...form, challenge, code }
+          : { email: form.email, password: form.password },
       );
     } catch (error) {
       setError(error.message);
@@ -40,7 +65,7 @@ export default function Account({ register = false }) {
     <main className="auth-page">
       <form className="panel auth-form" onSubmit={submit}>
         <h1>{register ? "Create your account" : "Log in"}</h1>
-        {register && (
+        {verifyingEmail && (
           <label>
             Full name
             <input
@@ -55,23 +80,26 @@ export default function Account({ register = false }) {
           Email
           <input
             type="email"
+            readOnly={Boolean(challenge)}
             required
             maxLength={254}
             autoComplete="email"
             {...bind("email")}
           />
         </label>
-        <label>
-          Password
-          <input
-            type="password"
-            required
-            minLength={8}
-            autoComplete={register ? "new-password" : "current-password"}
-            {...bind("password")}
-          />
-        </label>
-        {register && (
+        {(!register || verifyingEmail) && (
+          <label>
+            Password
+            <input
+              type="password"
+              required
+              minLength={8}
+              autoComplete={register ? "new-password" : "current-password"}
+              {...bind("password")}
+            />
+          </label>
+        )}
+        {verifyingEmail && (
           <label>
             Confirm password
             <input
@@ -87,13 +115,40 @@ export default function Account({ register = false }) {
           </label>
         )}
         <ErrorMessage message={error || sessionError} />
+        {verifyingEmail && (
+          <>
+            <label>
+              Email verification code
+              <input
+                required
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                pattern="[0-9]{8}"
+                maxLength={8}
+                value={code}
+                onChange={(event) => setCode(event.target.value)}
+              />
+            </label>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => {
+                setChallenge("");
+                setCode("");
+                setError("");
+              }}
+            >
+              Request another code
+            </button>
+          </>
+        )}
         {sessionError && (
           <button type="button" onClick={retry}>
             Retry session check
           </button>
         )}
         <button className="primary" disabled={busy || user === undefined}>
-          {busy ? "Please wait…" : register ? "Create account" : "Log in"}
+          {busy ? "Please wait…" : register ? submitLabel : "Log in"}
         </button>
         <Link to={register ? "/login" : "/register"} state={location.state}>
           {register

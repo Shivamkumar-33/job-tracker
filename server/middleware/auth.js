@@ -1,4 +1,5 @@
 import jwt from "jsonwebtoken";
+import { createHash, randomUUID } from "node:crypto";
 import { z } from "zod";
 import { pool } from "../config/db.js";
 import { fail } from "./errors.js";
@@ -17,13 +18,38 @@ export const cookieOptions = {
   path: "/",
 };
 
-export function setSession(res, id) {
+function digest(token) {
+  return createHash("sha256").update(token).digest();
+}
+
+export async function createSession(id, database = pool) {
+  const sessionId = randomUUID();
   const token = jwt.sign({}, secret, {
+    jwtid: sessionId,
     subject: String(id),
     algorithm: "HS256",
     expiresIn: "2h",
   });
+  await database.query(
+    "DELETE FROM app_private.auth_sessions WHERE expires_at <= now()",
+  );
+  await database.query(
+    "INSERT INTO app_private.auth_sessions (user_id, refresh_token_hash, family_id, expires_at) VALUES ($1, $2, $3, now() + interval '2 hours')",
+    [id, digest(token), sessionId],
+  );
+  return token;
+}
+
+export function setSessionCookie(res, token) {
   res.cookie(cookieName, token, { ...cookieOptions, maxAge: 7_200_000 });
+}
+
+export async function revokeSession(token) {
+  if (typeof token === "string")
+    await pool.query(
+      "DELETE FROM app_private.auth_sessions WHERE refresh_token_hash = $1",
+      [digest(token)],
+    );
 }
 
 export async function requireUser(req, res, next) {
@@ -39,8 +65,10 @@ export async function requireUser(req, res, next) {
   const {
     rows: [user],
   } = await pool.query(
-    "SELECT id, name, email FROM app_private.users WHERE id = $1",
-    [subject],
+    `SELECT u.id, u.name, u.email FROM app_private.users u
+      JOIN app_private.auth_sessions s ON s.user_id = u.id
+      WHERE u.id = $1 AND s.refresh_token_hash = $2 AND s.expires_at > now()`,
+    [subject, digest(req.cookies[cookieName])],
   );
   if (!user) fail(401, "Please log in.");
   req.user = user;

@@ -12,17 +12,20 @@ Use Node 26 or Node 24.12+, npm, and a PostgreSQL database. Run the commands fro
 4. Set `MIGRATION_DATABASE_URL` in the migration shell to the same database using the schema owner. Run `npm run db:setup`. The runner records applied migrations and can be rerun safely.
 5. Run `npm run build` and `npm start`. Open [Shortlist locally](http://localhost:3000) and register an account. For frontend development, keep Express running and run `npm run dev` in another terminal.
 
+New registrations require an eight-digit email code. Configure the server variables `RESEND_API_KEY` and `SIGNUP_EMAIL_FROM` with a Resend key and verified sender. Codes expire after ten minutes. Existing users can log in without email delivery. Apply pending migrations before starting the updated server. Existing browser sessions require a fresh login on this upgrade.
+
 ## API routes
 
 All routes use the `/api` prefix. Send JSON for request bodies. Browser writes require an allowed origin and the `X-CSRF-Protection: 1` header.
 
 | Method | Route               | Purpose                                                                  |
 | ------ | ------------------- | ------------------------------------------------------------------------ |
-| POST   | /auth/register      | Register with name, email, password and confirm_password                 |
+| POST   | /auth/register/code | Request an email code and receive a challenge |
+| POST   | /auth/register      | Submit name, email, password, confirm_password, challenge and code |
 | POST   | /auth/login         | Sign in with email and password                                          |
 | GET    | /auth/me            | Restore the signed-in user's session                                     |
-| POST   | /auth/logout        | Clear the session cookie                                                 |
-| GET    | /applications       | List your applications, with optional search, status and sort parameters |
+| POST   | /auth/logout        | Revoke this session and clear its cookie                                                 |
+| GET    | /applications       | Return items, page and hasNext. Supports search, status, sort, page and limit (default 25, maximum 50) |
 | GET    | /applications/stats | Count your applications by status                                        |
 | POST   | /applications       | Create an application                                                    |
 | GET    | /applications/:id   | View one application                                                     |
@@ -34,7 +37,11 @@ A new application requires company, role, status and notes. Include applied_date
 
 Application IDs are UUIDs. The API field for the job title is `role`, stored as `job_role` in PostgreSQL.
 
+API callers can send an optional `Idempotency-Key` header on application creation. Generate a unique key per intended application and reuse it with the same body when the outcome of a request is unknown. Keys accept 1–128 letters, digits, underscores, or hyphens and belong to the signed-in account. A retry returns the existing application's current data with HTTP 201. Reusing the key with different details returns 409. If the application was deleted, the original request returns 410 on retry. Apply database migrations before starting this version of the server.
+
 ## Upgrade an existing database
+
+Before upgrading a database previously used with the shared demo, have its owner check for the historical seed identity from the retired demo script. If present, review ownership of its application records and retire shared access before exposing the service.
 
 Back up the database and put the old application in maintenance mode before running `npm run db:setup`. The schema owner needs permission to move both legacy tables. The migration copies user profiles, password hashes, application data, and ownership to `app_private` in one transaction. It moves the original tables to the owner-only `app_private_legacy` schema for recovery. The original bootstrap SQL is retained as a legacy test fixture.
 

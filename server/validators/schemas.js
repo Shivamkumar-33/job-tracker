@@ -1,12 +1,10 @@
 import { z } from "zod";
 
-export const statuses = [
-  "Saved",
-  "Applied",
-  "Interview",
-  "Offered",
-  "Rejected",
-];
+import {
+  priorities,
+  sources,
+  statuses,
+} from "../../shared/applicationChoices.mjs";
 const status = z.enum(statuses);
 const id = z.uuid();
 const required = (label, length) =>
@@ -37,7 +35,12 @@ export const login = z.strictObject({
   password,
 });
 export const registration = login
-  .extend({ name: required("your name", 120), confirm_password: z.string() })
+  .extend({
+    name: required("your name", 120),
+    confirm_password: z.string(),
+    challenge: z.string().max(2048),
+    code: z.string().regex(/^\d{8}$/),
+  })
   .refine(
     (input) => input.password === input.confirm_password,
     "Passwords must match.",
@@ -51,18 +54,9 @@ export const application = z
     applied_date: optionalDate,
     notes: required("notes", 4000),
     job_url: optionalUrl,
-    source: z
-      .enum([
-        "LinkedIn",
-        "Naukri",
-        "Indeed",
-        "Referral",
-        "Company website",
-        "Other",
-      ])
-      .nullish(),
+    source: z.enum(sources).nullish(),
     location: optionalText(200),
-    priority: z.enum(["Low", "Medium", "High"]).nullish(),
+    priority: z.enum(priorities).nullish(),
   })
   .refine(
     (input) => input.status === "Saved" || input.applied_date,
@@ -70,6 +64,8 @@ export const application = z
   );
 
 export const listQuery = z.strictObject({
+  page: z.coerce.number().int().min(1).max(100000000).default(1),
+  limit: z.coerce.number().int().min(1).max(50).default(25),
   search: z.string().trim().max(160).optional(),
   status: status.optional(),
   sort: z.enum(["newest", "oldest"]).default("newest"),
