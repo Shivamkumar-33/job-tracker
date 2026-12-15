@@ -1,5 +1,7 @@
 import {
+  bearerToken,
   cookieName,
+  sessionUser,
   cookieOptions,
   revokeSession,
   createSession,
@@ -7,25 +9,12 @@ import {
 } from "../middleware/auth.js";
 import { send } from "../middleware/errors.js";
 import { authenticateAccount, registerAccount } from "../services/accounts.js";
-import { sendSignupCode, verifySignupCode } from "../services/signupEmail.js";
-
-export async function startRegistration(req, res) {
-  const { email } = req.validated.body;
-  const challenge = await sendSignupCode(email);
-
-  return send(res, { challenge }, 202);
-}
-
 export async function register(req, res) {
-  const data = req.validated.body;
-
-  await verifySignupCode(data);
-
-  const { user, token } = await registerAccount(data);
+  const { user, token } = await registerAccount(req.validated.body);
 
   setSessionCookie(res, token);
 
-  return send(res, user, 201);
+  return send(res, { user, accessToken: token }, 201);
 }
 
 export async function login(req, res) {
@@ -34,15 +23,18 @@ export async function login(req, res) {
 
   setSessionCookie(res, token);
 
-  return send(res, user);
+  return send(res, { user, accessToken: token });
+}
+
+export async function restore(req, res) {
+  const token = req.cookies?.[cookieName];
+  const user = await sessionUser(token);
+  return send(res, { user, accessToken: token });
 }
 
 export async function logout(req, res) {
-  const token = req.cookies?.[cookieName];
-
-  if (token) {
-    await revokeSession(token);
-  }
+  const tokens = new Set([bearerToken(req), req.cookies?.[cookieName]]);
+  for (const token of tokens) await revokeSession(token);
 
   res.clearCookie(cookieName, cookieOptions);
 

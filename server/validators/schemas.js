@@ -26,11 +26,7 @@ const optionalUrl = z
 
 const optionalDate = z.iso.date().nullish();
 
-const email = z
-  .string()
-  .trim()
-  .toLowerCase()
-  .pipe(z.email().max(254));
+const email = z.string().trim().toLowerCase().pipe(z.email().max(254));
 
 const password = z
   .string()
@@ -42,23 +38,27 @@ const password = z
 
 export const idParams = z.object({ id });
 
-export const login = z.strictObject({
+export const credentials = z.strictObject({
   email,
   password,
 });
 
-export const registration = login
+export const registration = credentials
   .extend({
-    name: requiredText("your name", 120),
-    confirm_password: z.string(),
-    challenge: z.string().min(1).max(2048),
-    code: z.string().regex(/^\d{8}$/, "Enter a valid 8-digit code."),
+    firstName: requiredText("your first name", 120).optional(),
+    lastName: requiredText("your last name", 120).optional(),
   })
   .refine(
-    (input) => input.password === input.confirm_password,
+    ({ firstName, lastName }) => Boolean(firstName) === Boolean(lastName),
     {
-      message: "Passwords must match.",
-      path: ["confirm_password"],
+      message: "Enter both your first and last name.",
+    },
+  )
+  .refine(
+    ({ firstName, lastName }) =>
+      !firstName || !lastName || firstName.length + lastName.length + 1 <= 120,
+    {
+      message: "Use at most 120 characters for your full name.",
     },
   );
 
@@ -74,13 +74,10 @@ export const application = z
     location: optionalText(200),
     priority: z.enum(priorities).nullish(),
   })
-  .refine(
-    (input) => input.status === "Saved" || Boolean(input.applied_date),
-    {
-      message: "Enter the applied date.",
-      path: ["applied_date"],
-    },
-  );
+  .refine((input) => input.status === "Saved" || Boolean(input.applied_date), {
+    message: "Enter the applied date.",
+    path: ["applied_date"],
+  });
 
 export const listQuery = z.strictObject({
   page: z.coerce.number().int().min(1).max(100_000_000).default(1),

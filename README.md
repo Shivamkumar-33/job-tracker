@@ -1,6 +1,6 @@
 # Shortlist - Job application tracker
 
-Shortlist lets each user create, view, edit, delete, and search their own job applications. The dashboard shows a count for every status and filters by company and status. React Router handles navigation, React Context holds the signed-in user, and Express verifies the JWT cookie before accessing applications in PostgreSQL.
+Shortlist lets each user create, view, edit, delete, and search their own job applications. The dashboard shows a count for every status and filters by company and status. React Router handles navigation, React Context holds the signed-in user, and Express verifies the Bearer JWT and its database session before accessing applications in PostgreSQL.
 
 ## Run locally
 
@@ -12,18 +12,16 @@ Use Node 26 or Node 24.12+, npm, and a PostgreSQL database. Run the commands fro
 4. Set `MIGRATION_DATABASE_URL` in the migration shell to the same database using the schema owner. Run `npm run db:setup`. The runner records applied migrations and can be rerun safely.
 5. Run `npm run build` and `npm start`. Open [Shortlist locally](http://localhost:3000) and register an account. For frontend development, keep Express running and run `npm run dev` in another terminal.
 
-New registrations require an eight-digit email code. Configure the server variables `RESEND_API_KEY` and `SIGNUP_EMAIL_FROM` with a Resend key and verified sender. Codes expire after ten minutes. Existing users can log in without email delivery. Apply pending migrations before starting the updated server. Existing browser sessions require a fresh login on this upgrade.
-
 ## API routes
 
 All routes use the `/api` prefix. Send JSON for request bodies. Browser writes require an allowed origin and the `X-CSRF-Protection: 1` header.
 
 | Method | Route               | Purpose                                                                  |
 | ------ | ------------------- | ------------------------------------------------------------------------ |
-| POST   | /auth/register/code | Request an email code and receive a challenge |
-| POST   | /auth/register      | Submit name, email, password, confirm_password, challenge and code |
+| POST   | /auth/register      | Create an account with email and password. Supply firstName and lastName together to set the display name |
 | POST   | /auth/login         | Sign in with email and password                                          |
-| GET    | /auth/me            | Restore the signed-in user's session                                     |
+| POST   | /auth/session       | Restore credentials from the HttpOnly cookie |
+| GET    | /auth/me            | Retrieve the Bearer-authenticated profile                                     |
 | POST   | /auth/logout        | Revoke this session and clear its cookie                                                 |
 | GET    | /applications       | Return items, page and hasNext. Supports search, status, sort, page and limit (default 25, maximum 50) |
 | GET    | /applications/stats | Count your applications by status                                        |
@@ -32,6 +30,8 @@ All routes use the `/api` prefix. Send JSON for request bodies. Browser writes r
 | PUT    | /applications/:id   | Save the complete edited application                                     |
 | DELETE | /applications/:id   | Delete an application                                                    |
 | GET    | /health             | Check database connectivity                                              |
+
+Login (200), registration (201), and session restoration (200) return `data: { user, accessToken }`. Send `Authorization: Bearer <accessToken>` on profile and application requests. React keeps the token in memory. On reload it calls POST /api/auth/session with the HttpOnly cookie and CSRF header. Both credentials expire after the original 15 minutes. Sign in again after expiry. Logout deletes the backing session, invalidating both credentials. There is no rotating refresh token. Existing sessions issued before this change require login. BCRYPT_ROUNDS accepts 10 through 15 and defaults to 12.
 
 A new application requires company, role, status and notes. Include applied_date (YYYY-MM-DD) for every status except Saved. The database links each application to its owner through applications.user_id. The API derives ownership from the signed-in session.
 

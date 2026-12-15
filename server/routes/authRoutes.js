@@ -9,15 +9,6 @@ const router = Router();
 
 const signupLimit = authLimit("signup");
 const loginLimit = authLimit("login");
-const emailSchema = schema.login.pick({ email: true });
-
-router.post(
-  "/register/code",
-  signupLimit,
-  validate("body", emailSchema),
-  controller.startRegistration,
-);
-
 router.post(
   "/register",
   signupLimit,
@@ -28,10 +19,11 @@ router.post(
 router.post(
   "/login",
   loginLimit,
-  validate("body", schema.login),
+  validate("body", schema.credentials),
   controller.login,
 );
 
+router.post("/session", controller.restore);
 router.post("/logout", controller.logout);
 
 router.get("/me", requireUser, controller.me);

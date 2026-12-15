@@ -5,19 +5,25 @@ const client = axios.create({
   withCredentials: true,
 });
 
+let accessToken;
+export function setAccessToken(token) {
+  accessToken = token;
+}
+
 export async function api(path, { method = "GET", data, signal } = {}) {
   const requestMethod = method.toUpperCase();
 
+  const token = accessToken;
   try {
     const response = await client.request({
       url: path,
       method: requestMethod,
       data,
       signal,
-      headers:
-        requestMethod === "GET"
-          ? undefined
-          : { "X-CSRF-Protection": "1" },
+      headers: {
+        ...(token && { Authorization: `Bearer ${token}` }),
+        ...(requestMethod !== "GET" && { "X-CSRF-Protection": "1" }),
+      },
     });
 
     return response.data.data;
@@ -26,10 +32,13 @@ export async function api(path, { method = "GET", data, signal } = {}) {
 
     const status = err.response?.status;
     const message =
-      err.response?.data?.message ||
-      "Could not reach Shortlist. Try again.";
+      err.response?.data?.message || "Could not reach Shortlist. Try again.";
 
-    if (status === 401 && !path.startsWith("/auth/")) {
+    if (
+      status === 401 &&
+      token === accessToken &&
+      (path === "/auth/me" || !path.startsWith("/auth/"))
+    ) {
       window.dispatchEvent(new Event("careerpilot:expired"));
     }
 

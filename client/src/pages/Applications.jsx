@@ -57,7 +57,7 @@ export default function Applications() {
         action={<AddApplicationLink />}
       />
 
-      <section className="panel applications-panel" aria-label="Applications">
+      <section className="panel" aria-label="Applications">
         <Resource resource={summary}>
           {(stats) => (
             <div

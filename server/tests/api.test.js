@@ -23,10 +23,15 @@ test("production database configuration requires verified TLS", async (t) => {
   process.env.NODE_ENV = "production";
   delete process.env.SUPABASE_CA_CERT;
   const url = "postgresql://test_role:unused@localhost/isolated_test";
-  for (const query of ["", "?sslmode=disable", "?sslmode=no-verify"]) {
+  for (const query of ["", "?sslmode=disable"]) {
     process.env.DATABASE_URL = url + query;
     assert.throws(() => createDatabasePool("DATABASE_URL"), /verified TLS/);
   }
+  process.env.DATABASE_URL = url + "?sslmode=no-verify";
+  assert.throws(
+    () => createDatabasePool("DATABASE_URL"),
+    /unsupported sslmode/,
+  );
   process.env.DATABASE_URL = url + "?sslmode=verify-full";
   const pool = createDatabasePool("DATABASE_URL");
   await pool.end();
@@ -239,6 +244,7 @@ test("CareerPilot account isolation, CRUD, filters, and status counts", async (t
   server = app.listen(0, "127.0.0.1");
   await new Promise((done) => server.once("listening", done));
 
+  const accessTokens = new Map();
   async function call(
     status,
     path,
@@ -253,6 +259,9 @@ test("CareerPilot account isolation, CRUD, filters, and status counts", async (t
         method,
         headers: {
           cookie,
+          ...(accessTokens.has(cookie) && {
+            Authorization: "Bearer " + accessTokens.get(cookie),
+          }),
           "Content-Type": "application/json",
           Origin: "http://localhost:5173",
           "X-CSRF-Protection": "1",
@@ -265,10 +274,18 @@ test("CareerPilot account isolation, CRUD, filters, and status counts", async (t
     assert.equal(
       response.status,
       status,
-      `${method} ${path}: ${JSON.stringify(result)}`,
+      `${method} ${path}: ${result.message ?? response.statusText}`,
     );
     assert.equal(result.success, status < 400);
-    return { data: result.data, cookie: response.headers.get("set-cookie") };
+    if (path === "/auth/login" && status === 401)
+      assert.equal(result.message, "Incorrect email or password.");
+    const issuedCookie = response.headers.get("set-cookie");
+    if (issuedCookie && result.data?.accessToken)
+      accessTokens.set(issuedCookie.split(";")[0], result.data.accessToken);
+    return {
+      data: result.data?.user ?? result.data,
+      cookie: response.headers.get("set-cookie"),
+    };
   }
 
   await call(200, "/health");
@@ -289,39 +306,25 @@ test("CareerPilot account isolation, CRUD, filters, and status counts", async (t
   await call(400, "/applications/1", "GET", undefined, legacyCookie);
   const password = "careerpilot-test-password";
   const account = {
-    name: "Alice Example",
+    firstName: " Alice ",
+    lastName: " Rivera ",
     email: " Alice@example.test ",
     password,
-    confirm_password: password,
   };
   await call(401, "/applications");
   await call(403, "/auth/register", "POST", account, "", {
     Origin: "http://other.example",
   });
-  await call(400, "/auth/register", "POST", {
-    ...account,
-    confirm_password: "wrong",
-  });
-  const nativeFetch = globalThis.fetch;
-  let deliveredCode;
-  process.env.RESEND_API_KEY = "test-only";
-  process.env.SIGNUP_EMAIL_FROM = "test@example.test";
-  t.mock.method(globalThis, "fetch", (url, options) => {
-    if (url !== "https://api.resend.com/emails")
-      return nativeFetch(url, options);
-    deliveredCode = JSON.parse(options.body).text.match(/\b\d{8}\b/)[0];
-    return Promise.resolve({ ok: true });
-  });
-  async function verification(email) {
-    const { data } = await call(202, "/auth/register/code", "POST", { email });
-    return { challenge: data.challenge, code: deliveredCode };
+  for (const invalid of [
+    { email: "missing-domain" },
+    { firstName: " " },
+    { lastName: undefined },
+    { firstName: "a".repeat(120) },
+    { password: "short" },
+    { password: "\u00e9".repeat(37) },
+  ]) {
+    await call(400, "/auth/register", "POST", { ...account, ...invalid });
   }
-  Object.assign(account, await verification(account.email));
-  const incorrectCode = account.code === "00000000" ? "00000001" : "00000000";
-  await call(400, "/auth/register", "POST", {
-    ...account,
-    code: incorrectCode,
-  });
   await t.test(
     "signup rolls back the account if session creation fails",
     async () => {
@@ -351,7 +354,7 @@ test("CareerPilot account isolation, CRUD, filters, and status counts", async (t
   const registered = await call(201, "/auth/register", "POST", account);
   const publicUser = {
     id: registered.data.id,
-    name: account.name,
+    name: "Alice Rivera",
     email: "alice@example.test",
   };
   assert.deepEqual(registered.data, publicUser);
@@ -375,12 +378,27 @@ test("CareerPilot account isolation, CRUD, filters, and status counts", async (t
   });
   assert.deepEqual(login.data, publicUser);
   const alice = login.cookie.split(";")[0];
+  await call(200, "/auth/session", "POST", undefined, alice, {
+    Authorization: "",
+  });
+  await call(401, "/auth/me", "GET", undefined, alice, { Authorization: "" });
+  await call(401, "/auth/me", "GET", undefined, "", {
+    Authorization: "Bearer invalid",
+  });
+  const jwt = (await import("jsonwebtoken")).default;
+  const expired = jwt.sign({}, process.env.JWT_SECRET, {
+    subject: publicUser.id,
+    issuer: "careerpilot",
+    audience: "careerpilot-api",
+    expiresIn: -1,
+  });
+  await call(401, "/auth/me", "GET", undefined, "", {
+    Authorization: "Bearer " + expired,
+  });
   const bob = (
     await call(201, "/auth/register", "POST", {
-      ...account,
-      name: "Bob Example",
+      password,
       email: "bob@example.test",
-      ...(await verification("bob@example.test")),
     })
   ).cookie.split(";")[0];
   assert.deepEqual(
@@ -466,6 +484,18 @@ test("CareerPilot account isolation, CRUD, filters, and status counts", async (t
   );
   for (const method of ["GET", "PUT", "DELETE"])
     await call(404, item, method, method === "PUT" ? applied : undefined, bob);
+  assert.deepEqual(
+    (
+      await call(
+        200,
+        "/applications?search=north&status=Applied",
+        "GET",
+        undefined,
+        bob,
+      )
+    ).data.items,
+    [],
+  );
   const normalized = (
     await call(
       200,
@@ -570,5 +600,4 @@ test("CareerPilot account isolation, CRUD, filters, and status counts", async (t
   // Two incorrect passwords above count. Successful logins release their slots.
   for (let i = 0; i < 18; i++) await call(400, "/auth/login", "POST", {});
   await call(429, "/auth/login", "POST", {});
-  await verification(account.email);
 });

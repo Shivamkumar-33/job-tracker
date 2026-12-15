@@ -3,14 +3,9 @@ import { Link, Navigate, useLocation } from "react-router";
 import { ErrorMessage } from "../components/ui.jsx";
 import { useAuth } from "../context/AuthContext.jsx";
 import { useFormFields } from "../hooks/useFormFields.js";
-import { api } from "../services/api.js";
-
 const INITIAL_FIELDS = {
-  name: "",
   email: "",
   password: "",
-  confirm_password: "",
-  code: "",
 };
 
 function getRedirectPath(from) {
@@ -23,22 +18,14 @@ function getRedirectPath(from) {
 export default function Account({ register = false }) {
   const { user, authenticate, error: sessionError, retry } = useAuth();
   const location = useLocation();
-  const { form, bind } = useFormFields(INITIAL_FIELDS);
+  const { form, bind } = useFormFields(
+    register
+      ? { ...INITIAL_FIELDS, firstName: "", lastName: "" }
+      : INITIAL_FIELDS,
+  );
 
   const [error, setError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [challenge, setChallenge] = useState("");
-
-  const isVerifyingEmail = register && Boolean(challenge);
-  const showPassword = !register || isVerifyingEmail;
-  const passwordsMismatch = form.password !== form.confirm_password;
-
-  const submitLabel = !register
-    ? "Log in"
-    : isVerifyingEmail
-      ? "Create account"
-      : "Send verification code";
-
   async function handleSubmit(event) {
     event.preventDefault();
 
@@ -46,32 +33,10 @@ export default function Account({ register = false }) {
 
     setError("");
 
-    if (isVerifyingEmail && passwordsMismatch) {
-      setError("Passwords must match.");
-      return;
-    }
-
     setIsSubmitting(true);
 
     try {
-      if (register && !challenge) {
-        const result = await api("/auth/register/code", {
-          method: "POST",
-          data: { email: form.email },
-        });
-
-        setChallenge(result.challenge);
-        return;
-      }
-
-      const payload = register
-        ? { ...form, challenge }
-        : {
-            email: form.email,
-            password: form.password,
-          };
-
-      await authenticate(register ? "register" : "login", payload);
+      await authenticate(register ? "register" : "login", form);
     } catch (err) {
       setError(err?.message || "Authentication failed. Please try again.");
     } finally {
@@ -79,101 +44,75 @@ export default function Account({ register = false }) {
     }
   }
 
-  function resetVerification() {
-    setChallenge("");
-    setError("");
-    bind("code").onChange({ target: { value: "" } });
-  }
-
   if (user) {
-    return (
-      <Navigate
-        to={getRedirectPath(location.state?.from)}
-        replace
-      />
-    );
+    return <Navigate to={getRedirectPath(location.state?.from)} replace />;
   }
 
   return (
     <main className="auth-page">
-      <form className="panel auth-form" onSubmit={handleSubmit}>
-        <h1>{register ? "Create your account" : "Log in"}</h1>
+      <form className="auth-form" onSubmit={handleSubmit}>
+        <header className="auth-intro">
+          <h1>{register ? "Welcome to Shortlist" : "Welcome back"}</h1>
+          <p>
+            {register
+              ? "Create an account to track your job applications."
+              : "Log in to manage your job applications."}
+          </p>
+        </header>
 
-        {isVerifyingEmail && (
-          <label>
-            Full name
-            <input
-              required
-              maxLength={120}
-              autoComplete="name"
-              {...bind("name")}
-            />
-          </label>
+        {register && (
+          <div className="auth-names">
+            <label>
+              First name
+              <input
+                required
+                maxLength={120}
+                autoComplete="given-name"
+                placeholder="Tyler"
+                {...bind("firstName")}
+              />
+            </label>
+            <label>
+              Last name
+              <input
+                required
+                maxLength={120}
+                autoComplete="family-name"
+                placeholder="Durden"
+                {...bind("lastName")}
+              />
+            </label>
+          </div>
         )}
-
         <label>
-          Email
+          Email address
           <input
             type="email"
+            placeholder="you@example.com"
             required
-            readOnly={isVerifyingEmail}
             maxLength={254}
             autoComplete="email"
             {...bind("email")}
           />
         </label>
 
-        {showPassword && (
-          <label>
-            Password
-            <input
-              type="password"
-              required
-              minLength={8}
-              autoComplete={
-                register ? "new-password" : "current-password"
-              }
-              {...bind("password")}
-            />
-          </label>
+        <label>
+          Password
+          <input
+            type="password"
+            placeholder={"\u2022".repeat(8)}
+            required
+            aria-describedby={register ? "password-help" : undefined}
+            minLength={8}
+            autoComplete={register ? "new-password" : "current-password"}
+            {...bind("password")}
+          />
+        </label>
+        {register && (
+          <p id="password-help">
+            Use at least 8 characters and at most 72 bytes.
+          </p>
         )}
-
-        {isVerifyingEmail && (
-          <>
-            <label>
-              Confirm password
-              <input
-                type="password"
-                required
-                minLength={8}
-                autoComplete="new-password"
-                aria-invalid={Boolean(error && passwordsMismatch)}
-                {...bind("confirm_password")}
-              />
-            </label>
-
-            <label>
-              Email verification code
-              <input
-                required
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                pattern="[0-9]{8}"
-                maxLength={8}
-                {...bind("code")}
-              />
-            </label>
-
-            <button
-              type="button"
-              disabled={isSubmitting}
-              onClick={resetVerification}
-            >
-              Request another code
-            </button>
-          </>
-        )}
-
         <ErrorMessage message={error || sessionError} />
 
         {sessionError && (
@@ -184,16 +123,14 @@ export default function Account({ register = false }) {
 
         <button
           type="submit"
-          className="primary"
+          className="auth-submit"
           disabled={isSubmitting || user === undefined}
         >
-          {isSubmitting ? "Please wait…" : submitLabel}
+          {isSubmitting ? "Please wait…" : register ? "Sign up" : "Log in"}
+          {!isSubmitting && <span aria-hidden="true">&rarr;</span>}
         </button>
 
-        <Link
-          to={register ? "/login" : "/register"}
-          state={location.state}
-        >
+        <Link to={register ? "/login" : "/register"} state={location.state}>
           {register
             ? "Already have an account? Log in"
             : "New to Shortlist? Create an account"}

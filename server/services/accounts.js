@@ -3,14 +3,29 @@ import { pool } from "../config/db.js";
 import { createSession } from "../middleware/auth.js";
 import { fail } from "../middleware/errors.js";
 
-const PASSWORD_COST = 12;
+const PASSWORD_COST = Number(process.env.BCRYPT_ROUNDS ?? 12);
+if (
+  !Number.isInteger(PASSWORD_COST) ||
+  PASSWORD_COST < 10 ||
+  PASSWORD_COST > 15
+) {
+  throw new Error("BCRYPT_ROUNDS must be an integer from 10 to 15.");
+}
 
 const dummyPasswordHash = await bcrypt.hash(
   "unused-account-password",
   PASSWORD_COST,
 );
 
-export async function registerAccount({ name, email, password }) {
+export async function registerAccount({
+  email,
+  password,
+  firstName,
+  lastName,
+}) {
+  const name = firstName
+    ? `${firstName} ${lastName}`
+    : email.split("@")[0].slice(0, 120);
   const passwordHash = await bcrypt.hash(password, PASSWORD_COST);
   const client = await pool.connect();
 

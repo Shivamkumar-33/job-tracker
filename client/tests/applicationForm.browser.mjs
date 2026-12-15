@@ -12,6 +12,8 @@ test("login restores the requested URL and a failed save retains the draft for r
   );
 
   const server = await preview({
+    configFile: false,
+    envDir: false,
     root: fileURLToPath(new URL("../", import.meta.url)),
     preview: { host: "127.0.0.1", port: 0 },
   });
@@ -27,9 +29,13 @@ test("login restores the requested URL and a failed save retains the draft for r
   const page = await browser.newPage();
   const { port } = server.httpServer.address();
 
-  const destination =
-    `http://127.0.0.1:${port}/applications/new?source=dashboard#form`;
+  const destination = `http://127.0.0.1:${port}/applications/new?source=dashboard#form`;
 
+  let failLogin = true;
+  let releaseLogin;
+  const loginGate = new Promise((resolve) => {
+    releaseLogin = resolve;
+  });
   let attempts = 0;
   let savedApplication;
 
@@ -38,19 +44,30 @@ test("login restores the requested URL and a failed save retains the draft for r
     const { pathname } = new URL(request.url());
 
     switch (pathname) {
-      case "/api/auth/me":
+      case "/api/auth/session":
         return route.fulfill({
           status: 401,
           json: { message: "Please log in." },
         });
 
       case "/api/auth/login":
+        if (failLogin) {
+          failLogin = false;
+          await loginGate;
+          return route.fulfill({
+            status: 401,
+            json: { message: "Incorrect email or password." },
+          });
+        }
         return route.fulfill({
           json: {
             data: {
-              id: "user",
-              name: "Tester",
-              email: "tester@example.test",
+              accessToken: "test-access-token",
+              user: {
+                id: "user",
+                name: "Tester",
+                email: "tester@example.test",
+              },
             },
           },
         });
@@ -58,6 +75,10 @@ test("login restores the requested URL and a failed save retains the draft for r
       case "/api/applications":
         if (request.method() !== "POST") break;
 
+        assert.equal(
+          request.headers().authorization,
+          "Bearer test-access-token",
+        );
         attempts += 1;
 
         if (attempts === 1) {
@@ -88,16 +109,19 @@ test("login restores the requested URL and a failed save retains the draft for r
   // Verify login restores the original URL.
   await page.goto(destination);
 
-  await page
-    .getByLabel("Email", { exact: true })
-    .fill("tester@example.test");
+  await page.getByLabel("Email address", { exact: true }).fill("tester@example.test");
 
-  await page
-    .getByLabel("Password", { exact: true })
-    .fill("test-password");
+  await page.getByLabel("Password", { exact: true }).fill("test-password");
 
   const loginButton = page.getByRole("button", { name: "Log in" });
 
+  await loginButton.click();
+  assert.equal(
+    await page.getByRole("button", { name: /Please wait/ }).isDisabled(),
+    true,
+  );
+  releaseLogin();
+  await page.getByText("Incorrect email or password.").waitFor();
   await loginButton.click();
   await page.waitForURL(destination);
 
@@ -122,7 +146,7 @@ test("login restores the requested URL and a failed save retains the draft for r
 
   assert.equal(
     await appliedDate.evaluate((input) => input.validity.valueMissing),
-    true
+    true,
   );
 
   assert.equal(attempts, 0);
@@ -141,9 +165,7 @@ test("login restores the requested URL and a failed save retains the draft for r
   // Retry and verify successful persistence.
   await submit.click();
 
-  await page
-    .getByRole("heading", { name: "Example employer" })
-    .waitFor();
+  await page.getByRole("heading", { name: "Example employer" }).waitFor();
 
   assert.equal(attempts, 2);
   assert.equal(savedApplication.company, "Example employer");

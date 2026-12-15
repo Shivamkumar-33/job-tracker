@@ -6,7 +6,7 @@ import { fail } from "./errors.js";
 
 const secret = process.env.JWT_SECRET;
 const userIdSchema = z.uuid();
-const SESSION_DURATION = 2 * 60 * 60 * 1000;
+const SESSION_DURATION = 15 * 60 * 1000;
 
 if (!secret || secret.length < 32 || secret.startsWith("replace-with")) {
   throw new Error("Set JWT_SECRET to at least 32 random characters.");
@@ -21,6 +21,8 @@ export const cookieOptions = {
   path: "/",
 };
 
+const claims = { issuer: "careerpilot", audience: "careerpilot-api" };
+
 function hashToken(token) {
   return createHash("sha256").update(token).digest();
 }
@@ -29,6 +31,7 @@ export async function createSession(userId, database = pool) {
   const sessionId = randomUUID();
 
   const token = jwt.sign({}, secret, {
+    ...claims,
     jwtid: sessionId,
     subject: String(userId),
     algorithm: "HS256",
@@ -48,7 +51,7 @@ export async function createSession(userId, database = pool) {
       expires_at
     )
     VALUES ($1, $2, $3, now() + ($4 * interval '1 millisecond'))`,
-    [userId, hashToken(token), sessionId, SESSION_DURATION]
+    [userId, hashToken(token), sessionId, SESSION_DURATION],
   );
 
   return token;
@@ -67,13 +70,11 @@ export async function revokeSession(token) {
   await pool.query(
     `DELETE FROM app_private.auth_sessions
      WHERE refresh_token_hash = $1`,
-    [hashToken(token)]
+    [hashToken(token)],
   );
 }
 
-export async function requireUser(req, res, next) {
-  const token = req.cookies?.[cookieName];
-
+export async function sessionUser(token) {
   if (typeof token !== "string" || !token) {
     return fail(401, "Please log in.");
   }
@@ -82,13 +83,17 @@ export async function requireUser(req, res, next) {
 
   try {
     payload = jwt.verify(token, secret, {
+      ...claims,
       algorithms: ["HS256"],
     });
   } catch {
     return fail(401, "Please log in.");
   }
 
-  if (!userIdSchema.safeParse(payload?.sub).success) {
+  if (
+    !Number.isInteger(payload?.exp) ||
+    !userIdSchema.safeParse(payload?.sub).success
+  ) {
     return fail(401, "Please log in.");
   }
 
@@ -101,13 +106,21 @@ export async function requireUser(req, res, next) {
      WHERE u.id = $1
        AND s.refresh_token_hash = $2
        AND s.expires_at > now()`,
-    [payload.sub, hashToken(token)]
+    [payload.sub, hashToken(token)],
   );
 
   if (!user) {
     return fail(401, "Please log in.");
   }
 
-  req.user = user;
+  return user;
+}
+
+export function bearerToken(req) {
+  return /^Bearer ([^\s]+)$/i.exec(req.get("Authorization") || "")?.[1];
+}
+
+export async function requireUser(req, res, next) {
+  req.user = await sessionUser(bearerToken(req));
   next();
 }

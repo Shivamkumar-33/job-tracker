@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState } from "react";
-import { api } from "../services/api.js";
+import { api, setAccessToken } from "../services/api.js";
 
 const AuthContext = createContext(null);
 
@@ -14,16 +14,18 @@ export function AuthProvider({ children }) {
 
     function handleSessionExpired() {
       controller.abort();
+      setAccessToken(null);
       setError("");
       setUser(null);
     }
 
     async function checkSession() {
       try {
-        const profile = await api("/auth/me", { signal });
+        const session = await api("/auth/session", { method: "POST", signal });
 
         if (!signal.aborted) {
-          setUser(profile);
+          setAccessToken(session.accessToken);
+          setUser(session.user);
         }
       } catch (err) {
         if (signal.aborted) return;
@@ -42,25 +44,24 @@ export function AuthProvider({ children }) {
 
     return () => {
       controller.abort();
-      window.removeEventListener(
-        "careerpilot:expired",
-        handleSessionExpired
-      );
+      window.removeEventListener("careerpilot:expired", handleSessionExpired);
     };
   }, [attempt]);
 
   async function authenticate(mode, data) {
-    const profile = await api(`/auth/${mode}`, {
+    const session = await api(`/auth/${mode}`, {
       method: "POST",
       data,
     });
 
     setError("");
-    setUser(profile);
+    setAccessToken(session.accessToken);
+    setUser(session.user);
   }
 
   async function logout() {
     await api("/auth/logout", { method: "POST" });
+    setAccessToken(null);
 
     setError("");
     setUser(null);
@@ -73,9 +74,7 @@ export function AuthProvider({ children }) {
   }
 
   return (
-    <AuthContext.Provider
-      value={{ user, error, authenticate, logout, retry }}
-    >
+    <AuthContext.Provider value={{ user, error, authenticate, logout, retry }}>
       {children}
     </AuthContext.Provider>
   );

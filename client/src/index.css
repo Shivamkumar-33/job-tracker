@@ -441,22 +441,55 @@ p,
 .details-grid dd {
   overflow-wrap: anywhere;
 }
-.auth-page,
 .center-card {
   max-width: 465px;
   margin: max(26px, 7vh) auto;
 }
 .auth-page {
-  display: grid;
-  gap: 17px;
-  padding-inline: 17px;
+  max-width: 45rem;
+  margin: 2rem auto;
+  padding: 1.25rem 1rem;
+  border-radius: 1rem;
+  background: light-dark(#f5f5f5, #171717);
 }
 .auth-form {
   display: grid;
-  gap: 15px;
+  gap: 1rem;
+  max-width: 26.25rem;
+  margin: auto;
+  padding: 1.875rem clamp(1rem, 5vw, 1.625rem);
+  border-radius: 1.125rem;
+  background: light-dark(white, #090909);
+  color: light-dark(#171717, #ededed);
 }
-.auth-form > a {
-  font-size: 0.87rem;
+.auth-intro { margin-bottom: 1rem; }
+.auth-intro h1 { margin: 0; color: inherit; font-size: 1.125rem; letter-spacing: -.02em; }
+.auth-intro p, .auth-form #password-help {
+  color: var(--muted);
+  font-size: .8125rem;
+}
+.auth-intro p { margin-top: .5rem; }
+.auth-names { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
+.auth-form label { gap: .45rem; font-weight: 550; }
+.auth-form input {
+  min-height: 2.375rem;
+  background: light-dark(#f3f3f3, #242424);
+  border-radius: .45rem;
+  font-size: .925rem;
+}
+.auth-form input:not(:user-invalid) { border-color: transparent; }
+.auth-form #password-help { margin-top: -.6rem; }
+.auth-submit:not(:disabled) {
+  min-height: 2.375rem;
+  border: 0;
+  border-radius: .45rem;
+  background: #262626;
+  color: white;
+}
+.auth-submit:not(:disabled):hover { background: #383838; }
+.auth-form > a { justify-self: center; font-size: .8125rem; }
+@media (max-width: 380px) {
+  .auth-names { grid-template-columns: 1fr; }
 }
 .center-card {
   margin-inline: auto;
