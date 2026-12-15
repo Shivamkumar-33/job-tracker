@@ -6,7 +6,7 @@ import "./index.css";
 
 function initializeTheme() {
   try {
-    const theme = localStorage.getItem("shortlist-theme");
+    const theme = window.localStorage.getItem("shortlist-theme");
 
     if (theme === "light" || theme === "dark") {
       document.documentElement.dataset.theme = theme;

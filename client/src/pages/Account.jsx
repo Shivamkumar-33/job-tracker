@@ -24,6 +24,7 @@ export default function Account({ register = false }) {
       : INITIAL_FIELDS,
   );
 
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   async function handleSubmit(event) {
@@ -52,7 +53,7 @@ export default function Account({ register = false }) {
     <main className="auth-page">
       <form className="auth-form" onSubmit={handleSubmit}>
         <header className="auth-intro">
-          <h1>{register ? "Welcome to Shortlist" : "Welcome back"}</h1>
+          <h1>{register ? "Create your account" : "Welcome back"}</h1>
           <p>
             {register
               ? "Create an account to track your job applications."
@@ -68,7 +69,7 @@ export default function Account({ register = false }) {
                 required
                 maxLength={120}
                 autoComplete="given-name"
-                placeholder="Tyler"
+                placeholder="First name"
                 {...bind("firstName")}
               />
             </label>
@@ -78,7 +79,7 @@ export default function Account({ register = false }) {
                 required
                 maxLength={120}
                 autoComplete="family-name"
-                placeholder="Durden"
+                placeholder="Last name"
                 {...bind("lastName")}
               />
             </label>
@@ -96,18 +97,27 @@ export default function Account({ register = false }) {
           />
         </label>
 
-        <label>
-          Password
-          <input
-            type="password"
-            placeholder={"\u2022".repeat(8)}
-            required
-            aria-describedby={register ? "password-help" : undefined}
-            minLength={8}
-            autoComplete={register ? "new-password" : "current-password"}
-            {...bind("password")}
-          />
-        </label>
+        <div className="auth-password">
+          <label>
+            Password
+            <input
+              type={showPassword ? "text" : "password"}
+              placeholder={"\u2022".repeat(8)}
+              required
+              aria-describedby={register ? "password-help" : undefined}
+              minLength={8}
+              autoComplete={register ? "new-password" : "current-password"}
+              {...bind("password")}
+            />
+          </label>
+          <button
+            className="auth-password-toggle"
+            type="button"
+            onClick={() => setShowPassword((visible) => !visible)}
+          >
+            {showPassword ? "Hide password" : "Show password"}
+          </button>
+        </div>
         {register && (
           <p id="password-help">
             Use at least 8 characters and at most 72 bytes.
@@ -123,7 +133,7 @@ export default function Account({ register = false }) {
 
         <button
           type="submit"
-          className="auth-submit"
+          className="primary auth-submit"
           disabled={isSubmitting || user === undefined}
         >
           {isSubmitting ? "Please wait…" : register ? "Sign up" : "Log in"}

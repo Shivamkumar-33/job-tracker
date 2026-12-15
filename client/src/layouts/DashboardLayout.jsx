@@ -40,7 +40,7 @@ function ThemeToggle() {
     setIsDark(nextTheme === "dark");
 
     try {
-      localStorage.setItem(THEME_KEY, nextTheme);
+      window.localStorage.setItem(THEME_KEY, nextTheme);
     } catch {
       // Theme remains active when storage is unavailable.
     }
