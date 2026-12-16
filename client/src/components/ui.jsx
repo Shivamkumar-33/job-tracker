@@ -5,7 +5,8 @@ import { dateLabel } from "../utils/data.js";
 export function Brand() {
   return (
     <Link className="brand" to="/">
-      <span>roleward<span className="brand-period">.</span></span>
+      <img src="/roleward-mark.svg" width="36" height="36" alt="" />
+      <span>Roleward</span>
     </Link>
   );
 }

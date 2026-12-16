@@ -1,4 +1,5 @@
-﻿import {
+import MobileMenu from "../components/MobileMenu.jsx";
+import {
   ArrowRight,
   Check,
   Folder,
@@ -94,6 +95,7 @@ export default function Home() {
             <SectionLinks />
           </div>
           <div className="rw-actions">
+            <MobileMenu><SectionLinks /><Link to="/login">Log in</Link><Link to="/register">Get started</Link></MobileMenu>
             <ThemeToggle />
             <Link to="/login">Log in</Link>
             <Signup>Get started</Signup>

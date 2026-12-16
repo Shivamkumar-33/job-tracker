@@ -1,3 +1,4 @@
+import MobileMenu from "../components/MobileMenu.jsx";
 import { useEffect, useState } from "react";
 import { LogOut, Moon, Sun } from "lucide-react";
 import { NavLink, Outlet } from "react-router";
@@ -123,6 +124,7 @@ export function Header() {
         )}
 
         <div className="header-actions">
+          {user && <MobileMenu><NavLink to="/dashboard">Dashboard</NavLink><NavLink to="/applications/new">Add application</NavLink></MobileMenu>}
           <ThemeToggle />
 
           {user && <ProfileMenu user={user} logout={logout} />}
