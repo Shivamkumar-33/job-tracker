@@ -50,10 +50,18 @@ If the old deployment seeded the shared reviewer account, disable its published 
 ## Use Supabase and Render
 
 1. Disable the Supabase Data API and keep `app_private` and `app_private_legacy` out of Exposed schemas. Express handles application data through PostgreSQL. [Supabase Data API settings](https://supabase.com/docs/guides/api/securing-your-api#disable-the-data-api)
-2. Use the direct connection or **Session pooler** from **Connect**. Download the Supabase database CA. Connect as the administrator and provision `shortlist_runtime` as in the local instructions. For the shared pooler, the runtime username is `shortlist_runtime.<project-ref>`. URL-encode passwords. [Supabase connection guide](https://supabase.com/docs/guides/database/connecting-to-postgres)
+2. In **Connect**, use the direct connection when your machine can reach it. Supabase direct endpoints use IPv6 by default. On an IPv4-only network, use the **Session pooler** on port `5432`. For the shared pooler, use the administrator username shown in **Connect** (typically `postgres.<project-ref>`) for `MIGRATION_DATABASE_URL` and `shortlist_runtime.<project-ref>` for `DATABASE_URL`. Download the Supabase database CA. Connect as the administrator and provision `shortlist_runtime` as in the local instructions. URL-encode passwords. [Supabase connection guide](https://supabase.com/docs/guides/database/connecting-to-postgres)
 3. In the migration shell set `NODE_ENV=production`, `MIGRATION_DATABASE_URL` with `sslmode=verify-full`, and `SUPABASE_CA_CERT` to the complete PEM certificate. Run `npm run db:setup`. Supply the CA through the environment and omit `sslrootcert` from the URL.
 4. Connect the branch with [render.yaml](render.yaml) to a Render Blueprint. Set the restricted role's `DATABASE_URL` with `sslmode=verify-full` and `SUPABASE_CA_CERT`. The blueprint generates a signing secret and starts Express. Render supplies its public service origin. For a custom domain, set `FRONTEND_ORIGIN` to the exact HTTPS origin or a comma-separated list of allowed origins. The blueprint assumes one trusted ingress proxy hop. [Render Blueprints](https://render.com/docs/blueprint-spec) · [Render environment variables](https://render.com/docs/environment-variables)
 5. Check `/api/health`, register or sign in, create a test application, and refresh the dashboard to verify persistence.
+
+If the connection times out, test the selected endpoint from the same Windows machine using the host and port shown in **Connect**. Use only the hostname, without the rest of the connection string.
+
+```powershell
+Test-NetConnection -ComputerName '<host-from-Supabase-Connect>' -Port 5432 -InformationLevel Quiet
+```
+
+If the check returns `False`, try the **Session pooler** endpoint if you were using the direct endpoint. If the pooler also fails, check the project's database network restrictions and whether your network allows outbound TCP on port `5432`. If the check returns `True` and PostgreSQL still times out, confirm the project is running and retry the read-only connection check with the exact Session pooler host, port, and username from **Connect**. The TCP check only verifies reachability. [Supabase network restrictions](https://supabase.com/docs/guides/platform/network-restrictions)
 
 ## Verify
 
