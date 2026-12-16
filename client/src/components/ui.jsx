@@ -1,14 +1,11 @@
-import { ArrowUpRight, Compass, Plus } from "lucide-react";
+import { ArrowUpRight, Plus } from "lucide-react";
 import { Link } from "react-router";
 import { dateLabel } from "../utils/data.js";
 
 export function Brand() {
   return (
     <Link className="brand" to="/">
-      <span className="brand-icon" aria-hidden="true">
-        <Compass size={23} />
-      </span>
-      Shortlist
+      <span>roleward<span className="brand-period">.</span></span>
     </Link>
   );
 }

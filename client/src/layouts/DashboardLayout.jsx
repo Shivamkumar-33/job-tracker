@@ -7,7 +7,7 @@ import { useAuth } from "../context/AuthContext.jsx";
 const THEME_KEY = "shortlist-theme";
 const THEME_QUERY = "(prefers-color-scheme: dark)";
 
-function ThemeToggle() {
+export function ThemeToggle() {
   const root = document.documentElement;
 
   const [isDark, setIsDark] = useState(() =>

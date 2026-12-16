@@ -1,4 +1,4 @@
-import { Route, Routes } from "react-router";
+import { Route, Routes, useLocation } from "react-router";
 import ProtectedRoute from "./components/ProtectedRoute.jsx";
 import DashboardLayout, { Header } from "./layouts/DashboardLayout.jsx";
 import Account from "./pages/Account.jsx";
@@ -10,9 +10,10 @@ import Home from "./pages/Home.jsx";
 import NotFound from "./pages/NotFound.jsx";
 
 export default function App() {
+  const { pathname } = useLocation();
   return (
     <>
-      <Header />
+      {pathname !== "/" && <Header />}
 
       <Routes>
         <Route index element={<Home />} />

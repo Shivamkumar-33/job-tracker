@@ -143,7 +143,7 @@ export default function Account({ register = false }) {
         <Link to={register ? "/login" : "/register"} state={location.state}>
           {register
             ? "Already have an account? Log in"
-            : "New to Shortlist? Create an account"}
+            : "New to Roleward? Create an account"}
         </Link>
       </form>
     </main>
