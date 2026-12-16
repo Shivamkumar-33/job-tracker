@@ -63,6 +63,27 @@ Test-NetConnection -ComputerName '<host-from-Supabase-Connect>' -Port 5432 -Info
 
 If the check returns `False`, try the **Session pooler** endpoint if you were using the direct endpoint. If the pooler also fails, check the project's database network restrictions and whether your network allows outbound TCP on port `5432`. If the check returns `True` and PostgreSQL still times out, confirm the project is running and retry the read-only connection check with the exact Session pooler host, port, and username from **Connect**. The TCP check only verifies reachability. [Supabase network restrictions](https://supabase.com/docs/guides/platform/network-restrictions)
 
+### Fix a Render startup failure after the session update
+
+If Render fails during `verifySessionDatabase`, its runtime connection reached PostgreSQL. Open the SQL Editor for the same Supabase project and database used by Render. Run these read-only checks for the session tables and the migration record. Run the second query only if `has_migration_history` is `true`.
+
+```sql
+SELECT
+  to_regclass('app_private.schema_migrations') IS NOT NULL AS has_migration_history,
+  to_regclass('app_private.auth_sessions') IS NOT NULL AS has_sessions,
+  to_regclass('app_private.used_refresh_tokens') IS NOT NULL AS has_used_tokens;
+
+SELECT filename, applied_at
+FROM app_private.schema_migrations
+WHERE filename = '006_session_renewal.sql';
+```
+
+If migration 006 is pending and `has_used_tokens` is `false`, back up the database and schedule the cutover before running `npm run db:setup` from the repository root with the schema owner's `MIGRATION_DATABASE_URL` pointing to that database. Keep the owner URL in the migration shell and keep Render on `shortlist_runtime`. Migration 006 invalidates existing sessions, so users sign in again. The command reports `Applied: 006_session_renewal.sql` when it applies 006 by itself and lists all applied filenames if earlier migrations were pending.
+
+If migration 006 is recorded and both tables exist, have the schema owner check `USAGE` on `app_private` and restore any missing column grants using only the `GRANT` statements in [migration 006](server/database/migrations/006_session_renewal.sql). The [`USAGE` grant is in migration 001](server/database/migrations/001_private_schema.sql). If the ledger and the refresh-token table disagree, investigate the schema drift before proceeding. The runner skips a recorded migration, and a preexisting refresh-token table would prevent a pending 006 from completing.
+
+Once the database is ready, use **Manual Deploy** in Render to retry the failed release, then verify `/api/health` returns HTTP `200` and sign in. [Render deploys](https://render.com/docs/deploys)
+
 ## Verify
 
 Run these commands from the repository root. On Windows, use `npm.cmd` if PowerShell blocks `npm.ps1`.

@@ -11,27 +11,42 @@ export async function verifySessionDatabase() {
     rows: [session],
   } = await pool.query(`
     SELECT
-      has_schema_privilege(current_user, 'app_private', 'USAGE')
-      AND has_column_privilege(current_user, used_tokens, 'token_hash', 'SELECT')
-      AND has_column_privilege(current_user, used_tokens, 'session_id', 'SELECT')
-      AND has_column_privilege(current_user, used_tokens, 'used_at', 'SELECT')
-      AND has_column_privilege(current_user, used_tokens, 'token_hash', 'INSERT')
-      AND has_column_privilege(current_user, used_tokens, 'session_id', 'INSERT')
-      AND has_column_privilege(current_user, sessions, 'id', 'INSERT')
-      AND has_column_privilege(current_user, sessions, 'id', 'SELECT')
-      AND has_column_privilege(current_user, sessions, 'last_used_at', 'SELECT')
-      AND has_column_privilege(current_user, sessions, 'last_used_at', 'UPDATE')
-      AND has_column_privilege(current_user, sessions, 'refresh_token_hash', 'UPDATE')
-      AS ready
-    FROM (
-      SELECT to_regclass('app_private.used_refresh_tokens') AS used_tokens,
-             to_regclass('app_private.auth_sessions') AS sessions
-    ) AS auth_tables
+      sessions.oid IS NOT NULL AS has_sessions,
+      used_tokens.oid IS NOT NULL AS has_used_tokens,
+      has_schema_privilege(current_user, schema_oid, 'USAGE')
+      AND has_column_privilege(current_user, used_tokens.oid, 'token_hash', 'SELECT')
+      AND has_column_privilege(current_user, used_tokens.oid, 'session_id', 'SELECT')
+      AND has_column_privilege(current_user, used_tokens.oid, 'used_at', 'SELECT')
+      AND has_column_privilege(current_user, used_tokens.oid, 'token_hash', 'INSERT')
+      AND has_column_privilege(current_user, used_tokens.oid, 'session_id', 'INSERT')
+      AND has_column_privilege(current_user, sessions.oid, 'id', 'INSERT')
+      AND has_column_privilege(current_user, sessions.oid, 'id', 'SELECT')
+      AND has_column_privilege(current_user, sessions.oid, 'last_used_at', 'SELECT')
+      AND has_column_privilege(current_user, sessions.oid, 'last_used_at', 'UPDATE')
+      AND has_column_privilege(current_user, sessions.oid, 'refresh_token_hash', 'UPDATE')
+      AS has_session_grants
+    FROM (SELECT to_regnamespace('app_private')::oid AS schema_oid) AS app_schema
+    LEFT JOIN pg_catalog.pg_class AS sessions
+      ON sessions.relnamespace = schema_oid AND sessions.relname = 'auth_sessions'
+    LEFT JOIN pg_catalog.pg_class AS used_tokens
+      ON used_tokens.relnamespace = schema_oid AND used_tokens.relname = 'used_refresh_tokens'
   `);
 
-  if (!session?.ready) {
+  if (!session?.has_sessions) {
     throw new Error(
-      "Apply migration 006 and check shortlist_runtime session grants.",
+      "Missing app_private.auth_sessions. Use the schema owner to run npm run db:setup against this database.",
+    );
+  }
+
+  if (!session.has_used_tokens) {
+    throw new Error(
+      "Missing app_private.used_refresh_tokens. Apply migration 006 with npm run db:setup as the schema owner.",
+    );
+  }
+
+  if (!session.has_session_grants) {
+    throw new Error(
+      "shortlist_runtime is missing session privileges. Check app_private schema USAGE and the grants in migration 006.",
     );
   }
 }

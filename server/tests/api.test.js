@@ -245,7 +245,10 @@ test("Roleward account isolation, CRUD, filters, and status counts", async (t) =
         REVOKE INSERT (token_hash) ON app_private.used_refresh_tokens
         FROM shortlist_runtime
       `);
-      await assert.rejects(runtime.verifyRuntimeDatabase(), /migration 006/);
+      await assert.rejects(
+        runtime.verifyRuntimeDatabase(),
+        /shortlist_runtime is missing session privileges/,
+      );
       await call(503, "/health");
     } finally {
       await admin.query(`
