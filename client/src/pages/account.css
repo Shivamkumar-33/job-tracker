@@ -1,0 +1,138 @@
+@font-face {
+  font-family: "Instrument Serif";
+  src: url("/instrument-serif.woff2") format("woff2");
+  font-display: swap;
+}
+
+@font-face {
+  font-family: Geist;
+  src: url("/geist.woff2") format("woff2");
+  font-display: swap;
+}
+
+main.auth-page {
+  display: grid;
+  gap: clamp(20px, 4vw, 72px);
+  max-width: 100rem;
+  margin-block: 0;
+  padding: clamp(16px, 3vw, 40px);
+}
+
+.auth-showcase {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  overflow: hidden;
+  border-radius: 1.25rem;
+  padding: clamp(16px, 3vmin, 36px);
+  background: light-dark(var(--subtle), #000);
+}
+
+.auth-showcase img {
+  width: min(100%, 48rem);
+  height: auto;
+  max-height: max(8rem, calc(100svh - 17rem));
+  object-fit: contain;
+}
+
+.auth-showcase-copy {
+  width: min(100%, 48rem);
+}
+
+.auth-showcase-copy p {
+  color: light-dark(var(--muted), #d4d4d8);
+  font: 400 1rem/1.5 Geist, system-ui, sans-serif;
+}
+
+.auth-showcase-copy .auth-showcase-title {
+  max-width: 13ch;
+  margin-bottom: 0.65rem;
+  color: var(--text);
+  font: 400 clamp(2rem, 5vmin, 4rem)/0.95 "Instrument Serif", Georgia, serif;
+}
+
+.auth-page .auth-form {
+  width: 100%;
+  gap: 0.8rem;
+  padding-block: clamp(1rem, 3vh, 1.75rem);
+}
+
+.auth-page .auth-intro {
+  margin-bottom: 0.25rem;
+}
+
+.auth-page .auth-password input {
+  padding-inline-end: 4.5rem;
+}
+
+.auth-page .auth-password-toggle {
+  position: absolute;
+  inset: auto 5px 0 auto;
+  min-width: 44px;
+}
+
+.auth-page .auth-names {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.auth-page .auth-form #password-help {
+  margin-top: 0;
+}
+
+@media (min-width: 52rem) {
+  main.auth-page {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: clamp(12px, 1vw, 18px);
+    gap: 0;
+    min-height: calc(100svh - 65px);
+  }
+}
+
+@media (max-width: 51.999rem) {
+  .auth-showcase {
+    display: none;
+  }
+}
+@media (max-height: 42rem) {
+  main.auth-page {
+    padding-block: 0.5rem;
+  }
+
+  .auth-page .auth-form {
+    gap: 0.5rem;
+    padding-block: 0.75rem;
+  }
+
+  .auth-page .auth-intro p {
+    margin-top: 0.25rem;
+  }
+
+  .auth-page .auth-form label {
+    gap: 0.25rem;
+  }
+}
+.auth-page .auth-form {
+  background: var(--page);
+  border-color: transparent;
+}
+
+.auth-page .auth-form input {
+  background: var(--page);
+}
+
+.auth-page .auth-form input:autofill {
+  box-shadow: inset 0 0 0 100px var(--page);
+  -webkit-text-fill-color: var(--text);
+}
+
+:root[data-theme="light"] .auth-showcase img {
+  content: url("/career-portal-light.webp");
+  mix-blend-mode: multiply;
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme]) .auth-showcase img {
+    content: url("/career-portal-light.webp");
+  mix-blend-mode: multiply;
+  }
+}

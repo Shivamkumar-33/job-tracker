@@ -1,3 +1,4 @@
+import "./account.css";
 import { useState } from "react";
 import { Link, Navigate, useLocation } from "react-router";
 import { ErrorMessage } from "../components/ui.jsx";
@@ -51,6 +52,13 @@ export default function Account({ register = false }) {
 
   return (
     <main className="auth-page">
+      <aside className="auth-showcase" aria-label="Roleward">
+        <img src="/career-portal.webp" alt="" width="1200" height="900" />
+        <div className="auth-showcase-copy">
+          <p className="auth-showcase-title">Your next move starts here.</p>
+          <p>Track applications. Manage opportunities. Move forward.</p>
+        </div>
+      </aside>
       <form className="auth-form" onSubmit={handleSubmit}>
         <header className="auth-intro">
           <h1>{register ? "Create your account" : "Welcome back"}</h1>
@@ -112,10 +120,11 @@ export default function Account({ register = false }) {
           </label>
           <button
             className="auth-password-toggle"
+            aria-label={showPassword ? "Hide password" : "Show password"}
             type="button"
             onClick={() => setShowPassword((visible) => !visible)}
           >
-            {showPassword ? "Hide password" : "Show password"}
+            {showPassword ? "Hide" : "Show"}
           </button>
         </div>
         {register && (
