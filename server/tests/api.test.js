@@ -80,7 +80,7 @@ test("Roleward account isolation, CRUD, filters, and status counts", async (t) =
         const results = await Promise.all([migrate(fresh), migrate(fresh)]);
         const [skipped, applied] = results.sort((a, b) => a.length - b.length);
         assert.deepEqual(skipped, []);
-        assert.equal(applied.at(-1), "005_application_create_keys.sql");
+        assert.equal(applied.at(-1), "006_session_renewal.sql");
         assert.deepEqual(await migrate(fresh), []);
         const { stdout } = await run(
           process.execPath,
@@ -221,24 +221,24 @@ test("Roleward account isolation, CRUD, filters, and status counts", async (t) =
       },
     );
     const result = await response.json();
-    assert.equal(
-      response.status,
-      status,
-      `${method} ${path}: ${result.message ?? response.statusText}`,
-    );
-    assert.equal(result.success, status < 400);
+    const accepted = Array.isArray(status) ? status : [status];
+    assert.ok(accepted.includes(response.status),
+      `${method} ${path} returned ${response.status}, expected ${accepted.join(" or ")}: ${result.message ?? response.statusText}`);
+    assert.equal(result.success, response.status < 400);
     if (path === "/auth/login" && status === 401)
       assert.equal(result.message, "Incorrect email or password.");
     const issuedCookie = response.headers.get("set-cookie");
     if (issuedCookie && result.data?.accessToken)
       accessTokens.set(issuedCookie.split(";")[0], result.data.accessToken);
     return {
+      status: response.status,
       data: result.data?.user ?? result.data,
       cookie: response.headers.get("set-cookie"),
     };
   }
 
   await call(200, "/health");
+  await call(200, "/auth/logout", "POST", undefined, "roleward_refresh=j%3A%7B%7D");
   const legacyLogin = await call(200, "/auth/login", "POST", {
     email: "legacy@example.test",
     password: legacyPassword,
@@ -327,16 +327,17 @@ test("Roleward account isolation, CRUD, filters, and status counts", async (t) =
     password,
   });
   assert.deepEqual(login.data, publicUser);
-  const alice = login.cookie.split(";")[0];
-  await call(200, "/auth/session", "POST", undefined, alice, {
+  let alice = login.cookie.split(";")[0];
+  const restored = await call(200, "/auth/session", "POST", undefined, alice, {
     Authorization: "",
   });
+  alice = restored.cookie.split(";")[0];
   await call(401, "/auth/me", "GET", undefined, alice, { Authorization: "" });
   await call(401, "/auth/me", "GET", undefined, "", {
     Authorization: "Bearer invalid",
   });
   await t.test(
-    "a previously valid JWT expires for both Bearer and cookie access",
+    "expired access JWT can renew with its separate cookie",
     async (t) => {
       const jwt = (await import("jsonwebtoken")).default;
       const { iat, exp } = jwt.decode(accessTokens.get(alice));
@@ -346,9 +347,36 @@ test("Roleward account isolation, CRUD, filters, and status counts", async (t) =
       await call(200, "/auth/me", "GET", undefined, alice);
       t.mock.timers.tick(1000);
       await call(401, "/auth/me", "GET", undefined, alice);
-      await call(401, "/auth/session", "POST", undefined, alice);
+      alice = (await call(200, "/auth/session", "POST", undefined, alice)).cookie.split(";")[0];
     },
   );
+  await t.test("rotation races, replay and server-side session deadlines", async () => {
+    const admin = new pg.Pool({ connectionString: upgradeUrl.href });
+    try {
+      const loginCookie = async () => (await call(200, "/auth/login", "POST", {
+        email: publicUser.email, password,
+      })).cookie.split(";")[0];
+      const old = await loginCookie();
+      const results = await Promise.all([1, 2].map(() =>
+        call([200, 409], "/auth/session", "POST", undefined, old)));
+      assert.deepEqual(results.map(r => r.status).sort(), [200, 409]);
+      const current = results.find(r => r.status === 200).cookie.split(";")[0];
+      assert.ok(old !== current);
+      const id = current.split("=")[1].split(".")[0];
+      await admin.query("UPDATE app_private.used_refresh_tokens SET used_at = now() - interval '4 seconds' WHERE session_id = $1", [id]);
+      await call(401, "/auth/session", "POST", undefined, old);
+      await call(401, "/applications", "GET", undefined, current);
+      await call(401, "/auth/session", "POST", undefined, current);
+      for (const deadline of ["last_used_at = now() - interval '30 minutes'", "expires_at = now()"]) {
+        const cookie = await loginCookie();
+        await admin.query(`UPDATE app_private.auth_sessions SET ${deadline} WHERE id = $1`, [cookie.split("=")[1].split(".")[0]]);
+        await call(401, "/applications", "GET", undefined, cookie);
+        await call(401, "/auth/session", "POST", undefined, cookie);
+      }
+    } finally {
+      await admin.end();
+    }
+  });
   const bob = (
     await call(201, "/auth/register", "POST", {
       password,
@@ -544,7 +572,7 @@ test("Roleward account isolation, CRUD, filters, and status counts", async (t) =
     async () => {
       assert.match(
         (await call(200, "/auth/logout", "POST", undefined, alice)).cookie,
-        /careerpilot_session=;/,
+        /roleward_refresh=;/,
       );
       await call(401, "/auth/me", "GET", undefined, alice);
       await call(401, "/auth/session", "POST", undefined, alice);

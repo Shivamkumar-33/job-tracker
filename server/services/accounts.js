@@ -48,11 +48,11 @@ export async function registerAccount({
       fail(409, "An account already uses that email.");
     }
 
-    const token = await createSession(user.id, client);
+    const session = await createSession(user.id, client);
 
     await client.query("COMMIT");
 
-    return { user, token };
+    return { user, session };
   } catch (error) {
     try {
       await client.query("ROLLBACK");

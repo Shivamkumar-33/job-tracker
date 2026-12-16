@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { useFormFields } from "../hooks/useFormFields.js";
 import { APPLICATION_PRIORITIES, APPLICATION_SOURCES, APPLICATION_STATUSES } from "../../../shared/applicationChoices.mjs";
@@ -8,8 +8,25 @@ import {
 } from "../utils/applicationForm.js";
 import { ErrorMessage } from "./SharedComponents.jsx";
 
+import { useAuth } from "../context/AuthContext.jsx";
+
+// Keep only the interrupted form in this tab, scoped to its owner and record.
+let interruptedDraft;
+
 export default function ApplicationForm({ row, onSave }) {
-  const { form, bind } = useFormFields(() => applicationFields(row));
+  const { user } = useAuth();
+  const draftKey = user.id + "/" + (row?.id || "new");
+  const { form, bind } = useFormFields(() =>
+    interruptedDraft?.key === draftKey ? interruptedDraft.form : applicationFields(row),
+  );
+  useEffect(() => {
+    interruptedDraft = undefined;
+    function remember() {
+      interruptedDraft = { key: draftKey, form };
+    }
+    window.addEventListener("roleward:session-expired", remember);
+    return () => window.removeEventListener("roleward:session-expired", remember);
+  }, [draftKey, form]);
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState("");
 

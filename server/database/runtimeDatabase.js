@@ -48,7 +48,7 @@ export async function verifyRuntimeDatabase() {
     "SELECT id FROM app_private.applications LIMIT 0",
     `SELECT user_id, request_key, request_hash, application_id
      FROM app_private.application_create_keys LIMIT 0`,
-    `SELECT user_id, refresh_token_hash, expires_at
+    `SELECT id, user_id, refresh_token_hash, last_used_at, expires_at
      FROM app_private.auth_sessions LIMIT 0`,
     `SELECT bucket, hits, expires_at
      FROM app_private.auth_limits LIMIT 0`,

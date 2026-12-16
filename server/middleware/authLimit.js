@@ -6,10 +6,10 @@ import { fail } from "./errors.js";
 const WINDOW_MS = 15 * 60 * 1000;
 const MAX_ATTEMPTS = 20;
 
-export function authLimit(scope) {
+export function authLimit(scope, maxAttempts = MAX_ATTEMPTS) {
   return rateLimit({
     windowMs: WINDOW_MS,
-    limit: MAX_ATTEMPTS,
+    limit: maxAttempts,
     standardHeaders: "draft-8",
     legacyHeaders: false,
     skipSuccessfulRequests: scope === "login",
@@ -55,7 +55,7 @@ export function authLimit(scope) {
 
         const totalHits = Number(row.hits);
 
-        if (totalHits === MAX_ATTEMPTS + 1) {
+        if (totalHits === maxAttempts + 1) {
           console.warn("Authentication limit reached:", scope);
         }
 

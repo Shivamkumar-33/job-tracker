@@ -165,6 +165,44 @@ test("Roleward Browser → Express → PostgreSQL", async (t) => {
     return (await response.json()).data;
   }
 
+  await t.test("two tabs renew, retry a rejected save once, and recover an expired draft", async (t) => {
+    const page = await openPage(t, browser);
+    await register(page, "renewal");
+    const sibling = await page.context().newPage();
+    const formUrl = origin + "/applications/new";
+    await Promise.all([page.goto(formUrl), sibling.goto(formUrl)]);
+    await Promise.all([heading(page, "Add application"), heading(sibling, "Add application")]);
+
+    await fillApplication(page, application);
+    const keys = [];
+    await page.route("**/api/applications", async route => {
+      if (route.request().method() !== "POST") return route.continue();
+      keys.push(route.request().headers()["idempotency-key"]);
+      if (keys.length === 1) return route.fulfill({ status: 401, json: { message: "Please log in." } });
+      return route.continue();
+    });
+    await page.getByRole("button", { name: "Save application" }).click();
+    await page.waitForURL(/applications\/[0-9a-f-]+$/);
+    assert.equal(keys.length, 2);
+    assert.ok(keys[0] && keys[0] === keys[1]);
+
+    await fillApplication(sibling, application);
+    const cookie = (await sibling.context().cookies()).find(item => item.name === "roleward_refresh");
+    const admin = new pg.Pool({ connectionString: database.href });
+    try {
+      await admin.query("UPDATE app_private.auth_sessions SET last_used_at = now() - interval '31 minutes' WHERE id = $1", [cookie.value.split(".")[0]]);
+    } finally {
+      await admin.end();
+    }
+    await sibling.getByRole("button", { name: "Save application" }).click();
+    await sibling.waitForURL(origin + "/login");
+    await fillAccount(sibling, "renewal@example.test");
+    await sibling.getByRole("button", { name: "Log in" }).click();
+    await sibling.waitForURL(formUrl);
+    assert.equal(await sibling.getByLabel("Notes").inputValue(), application.notes);
+    assert.equal(await sibling.getByLabel("Company", { exact: true }).inputValue(), application.company);
+  });
+
   await t.test(
     "protected pages, signup validation, duplicates, login, session restore and logout",
     async (t) => {
@@ -210,7 +248,7 @@ test("Roleward Browser → Express → PostgreSQL", async (t) => {
       await heading(page, "Add application");
 
       const cookie = (await page.context().cookies()).find(
-        ({ name }) => name === "careerpilot_session",
+        ({ name }) => name === "roleward_refresh",
       );
       assert.ok(cookie?.httpOnly);
       assert.equal(cookie.sameSite, "Lax");
@@ -222,7 +260,7 @@ test("Roleward Browser → Express → PostgreSQL", async (t) => {
       await page.waitForURL(origin + "/login");
       assert.equal(
         (await page.context().cookies()).some(
-          ({ name }) => name === "careerpilot_session",
+          ({ name }) => name === "roleward_refresh",
         ),
         false,
       );

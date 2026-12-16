@@ -1,120 +1,165 @@
 import jwt from "jsonwebtoken";
-import { createHash, randomUUID } from "node:crypto";
+import {
+  createHash,
+  randomBytes,
+  randomUUID,
+  timingSafeEqual,
+} from "node:crypto";
 import { z } from "zod";
 import { pool } from "../database/runtimeDatabase.js";
 import { fail } from "./errors.js";
 
 const secret = process.env.JWT_SECRET;
-const userIdSchema = z.uuid();
-const SESSION_DURATION = 15 * 60 * 1000;
-
 if (!secret || secret.length < 32 || secret.startsWith("replace-with")) {
   throw new Error("Set JWT_SECRET to at least 32 random characters.");
 }
-
-// Keep the cookie name and JWT claims compatible with existing sessions.
-export const SESSION_COOKIE_NAME = "careerpilot_session";
-
+const claims = { issuer: "careerpilot", audience: "careerpilot-api" };
+const uuid = z.uuid();
+const live = `s.expires_at > clock_timestamp()
+  AND s.last_used_at > clock_timestamp() - interval '30 minutes'`;
+export const SESSION_COOKIE_NAME = "roleward_refresh";
 export const SESSION_COOKIE_OPTIONS = {
   httpOnly: true,
   secure: process.env.NODE_ENV === "production",
   sameSite: "lax",
-  path: "/",
+  path: "/api/auth",
 };
 
-const SESSION_TOKEN_CLAIMS = { issuer: "careerpilot", audience: "careerpilot-api" };
+function credentials(userId, sessionId) {
+  const refreshToken = sessionId + "." + randomBytes(32).toString("base64url");
+  const accessToken = jwt.sign({ sid: sessionId }, secret, {
+    ...claims,
+    subject: userId,
+    jwtid: randomUUID(),
+    algorithm: "HS256",
+    expiresIn: "15m",
+  });
+  return { accessToken, refreshToken };
+}
 
-function hashToken(token) {
-  return createHash("sha256").update(token).digest();
+function digest(value) {
+  return createHash("sha256").update(value).digest();
+}
+
+function refreshId(value) {
+  if (typeof value !== "string") return;
+  const parts = value.split(".");
+  if (
+    parts.length === 2 &&
+    uuid.safeParse(parts[0]).success &&
+    /^[\w-]{43}$/.test(parts[1])
+  )
+    return parts[0];
 }
 
 export async function createSession(userId, database = pool) {
-  const sessionId = randomUUID();
-
-  const token = jwt.sign({}, secret, {
-    ...SESSION_TOKEN_CLAIMS,
-    jwtid: sessionId,
-    subject: String(userId),
-    algorithm: "HS256",
-    expiresIn: SESSION_DURATION / 1000,
-  });
-
-  await database.query(`
-    DELETE FROM app_private.auth_sessions
-    WHERE expires_at <= now()
-  `);
-
+  const id = randomUUID();
+  const tokens = credentials(userId, id);
   await database.query(
-    `INSERT INTO app_private.auth_sessions (
-      user_id,
-      refresh_token_hash,
-      family_id,
-      expires_at
-    )
-    VALUES ($1, $2, $3, now() + ($4 * interval '1 millisecond'))`,
-    [userId, hashToken(token), sessionId, SESSION_DURATION],
+    "DELETE FROM app_private.auth_sessions WHERE expires_at <= now()",
   );
-
-  return token;
-}
-
-export function setSessionCookie(res, token) {
-  res.cookie(SESSION_COOKIE_NAME, token, {
-    ...SESSION_COOKIE_OPTIONS,
-    maxAge: SESSION_DURATION,
-  });
-}
-
-export async function revokeSession(token) {
-  if (typeof token !== "string" || !token) return;
-
-  await pool.query(
-    `DELETE FROM app_private.auth_sessions
-     WHERE refresh_token_hash = $1`,
-    [hashToken(token)],
-  );
-}
-
-export async function sessionUser(token) {
-  if (typeof token !== "string" || !token) {
-    return fail(401, "Please log in.");
-  }
-
-  let payload;
-
-  try {
-    payload = jwt.verify(token, secret, {
-      ...SESSION_TOKEN_CLAIMS,
-      algorithms: ["HS256"],
-    });
-  } catch {
-    return fail(401, "Please log in.");
-  }
-
-  if (
-    !Number.isInteger(payload?.exp) ||
-    !userIdSchema.safeParse(payload?.sub).success
-  ) {
-    return fail(401, "Please log in.");
-  }
-
   const {
-    rows: [user],
-  } = await pool.query(
-    `SELECT u.id, u.name, u.email
-     FROM app_private.users u
-     JOIN app_private.auth_sessions s ON s.user_id = u.id
-     WHERE u.id = $1
-       AND s.refresh_token_hash = $2
-       AND s.expires_at > now()`,
-    [payload.sub, hashToken(token)],
+    rows: [row],
+  } = await database.query(
+    `INSERT INTO app_private.auth_sessions (id, user_id, family_id, refresh_token_hash, expires_at)
+     VALUES ($1, $2, $1, $3, now() + interval '8 hours') RETURNING expires_at`,
+    [id, userId, digest(tokens.refreshToken)],
   );
+  return { ...tokens, expires: row.expires_at };
+}
 
-  if (!user) {
-    return fail(401, "Please log in.");
+export async function renewSession(value, expectedId) {
+  const id = refreshId(value);
+  if (!id || (expectedId && expectedId !== id)) fail(401, "Please log in.");
+  const hash = digest(value);
+  const db = await pool.connect();
+  let session;
+  let conflict = false;
+  let releaseError;
+  try {
+    await db.query("BEGIN");
+    const {
+      rows: [row],
+    } = await db.query(
+      `SELECT s.refresh_token_hash, s.expires_at, u.id, u.name, u.email
+       FROM app_private.auth_sessions s JOIN app_private.users u ON u.id = s.user_id
+       WHERE s.id = $1 AND ${live} FOR UPDATE OF s`,
+      [id],
+    );
+    if (row && timingSafeEqual(hash, row.refresh_token_hash)) {
+      const tokens = credentials(row.id, id);
+      await db.query(
+        "INSERT INTO app_private.used_refresh_tokens (session_id, token_hash) VALUES ($1,$2)",
+        [id, hash],
+      );
+      const updated = await db.query(
+        `UPDATE app_private.auth_sessions s SET refresh_token_hash = $2, last_used_at = clock_timestamp()
+         WHERE s.id = $1 AND ${live}`,
+        [id, digest(tokens.refreshToken)],
+      );
+      if (updated.rowCount) {
+        session = {
+          ...tokens,
+          expires: row.expires_at,
+          user: { id: row.id, name: row.name, email: row.email },
+        };
+      }
+    } else if (row) {
+      const {
+        rows: [spent],
+      } = await db.query(
+        `SELECT used_at > clock_timestamp() - interval '3 seconds' AS racing
+         FROM app_private.used_refresh_tokens WHERE session_id = $1 AND token_hash = $2`,
+        [id, hash],
+      );
+      conflict = spent?.racing;
+      if (spent && !conflict)
+        await db.query("DELETE FROM app_private.auth_sessions WHERE id = $1", [
+          id,
+        ]);
+    }
+    await db.query("COMMIT");
+  } catch (error) {
+    try {
+      await db.query("ROLLBACK");
+    } catch (cause) {
+      releaseError = cause;
+    }
+    throw error;
+  } finally {
+    db.release(releaseError);
   }
+  if (conflict) fail(409, "Another request renewed this session. Try again.");
+  if (!session) fail(401, "Please log in.");
+  return session;
+}
 
-  return user;
+function verifyAccess(token, ignoreExpiration = false) {
+  try {
+    const payload = jwt.verify(token, secret, {
+      ...claims,
+      algorithms: ["HS256"],
+      ignoreExpiration,
+    });
+    if (
+      Number.isInteger(payload.exp) &&
+      uuid.safeParse(payload.sub).success &&
+      uuid.safeParse(payload.sid).success
+    )
+      return payload;
+  } catch {
+    /* Invalid credentials. */
+  }
+}
+
+export async function revokeSession(token, refresh) {
+  const access = verifyAccess(token, true);
+  await pool.query(
+    `DELETE FROM app_private.auth_sessions s WHERE (s.id = $1 AND s.user_id = $2)
+     OR (s.id = $3 AND (s.refresh_token_hash = $4 OR EXISTS
+       (SELECT 1 FROM app_private.used_refresh_tokens WHERE session_id = s.id AND token_hash = $4)))`,
+    [access?.sid, access?.sub, refreshId(refresh), typeof refresh === "string" ? digest(refresh) : null],
+  );
 }
 
 export function bearerToken(req) {
@@ -122,6 +167,17 @@ export function bearerToken(req) {
 }
 
 export async function requireUser(req, res, next) {
-  req.user = await sessionUser(bearerToken(req));
+  const payload = verifyAccess(bearerToken(req));
+  if (!payload) fail(401, "Please log in.");
+  const {
+    rows: [user],
+  } = await pool.query(
+    `UPDATE app_private.auth_sessions s SET last_used_at = clock_timestamp()
+     FROM app_private.users u WHERE u.id = $1 AND s.user_id = u.id AND s.id = $2 AND ${live}
+     RETURNING u.id, u.name, u.email`,
+    [payload.sub, payload.sid],
+  );
+  if (!user) fail(401, "Please log in.");
+  req.user = user;
   next();
 }

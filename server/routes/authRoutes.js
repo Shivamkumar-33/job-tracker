@@ -23,7 +23,7 @@ router.post(
   controller.login,
 );
 
-router.post("/session", controller.restore);
+router.post("/session", authLimit("refresh", 240), controller.restore);
 router.post("/logout", controller.logout);
 
 router.get("/me", requireUser, controller.me);
