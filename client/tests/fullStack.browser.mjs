@@ -187,6 +187,13 @@ test("Roleward Browser → Express → PostgreSQL", async (t) => {
     assert.ok(keys[0] && keys[0] === keys[1]);
 
     await fillApplication(sibling, application);
+    const siblingKeys = [];
+    await sibling.route("**/api/applications", async (route) => {
+      if (route.request().method() === "POST") {
+        siblingKeys.push(route.request().headers()["idempotency-key"]);
+      }
+      await route.continue();
+    });
     const cookie = (await sibling.context().cookies()).find(item => item.name === "roleward_refresh");
     const admin = new pg.Pool({ connectionString: database.href });
     try {
@@ -201,6 +208,39 @@ test("Roleward Browser → Express → PostgreSQL", async (t) => {
     await sibling.waitForURL(formUrl);
     assert.equal(await sibling.getByLabel("Notes").inputValue(), application.notes);
     assert.equal(await sibling.getByLabel("Company", { exact: true }).inputValue(), application.company);
+    await sibling.getByRole("button", { name: "Save application" }).click();
+    await sibling.waitForURL(/applications\/[0-9a-f-]+$/);
+    assert.equal(siblingKeys.length, 2);
+    assert.ok(siblingKeys[0]);
+    assert.equal(siblingKeys[0], siblingKeys[1]);
+  });
+
+  await t.test("switching accounts in another tab protects the interrupted draft", async (t) => {
+    const page = await openPage(t, browser);
+    const formUrl = origin + "/applications/new";
+    await register(page, "old-tab");
+    await page.goto(formUrl);
+    await fillApplication(page, application);
+
+    const sibling = await page.context().newPage();
+    await register(sibling, "new-tab");
+    await sibling.goto(origin + "/dashboard");
+    await heading(sibling, "My applications");
+    await sibling.locator('summary[aria-label="Account"]').click();
+    await sibling.getByText("new-tab@example.test", { exact: true }).waitFor();
+
+    // Reject the old access token and let its renewal use the shared cookie.
+    await page.route("**/api/applications", (route) =>
+      route.fulfill({ status: 401, json: { message: "Please log in." } }),
+      { times: 1 },
+    );
+    await page.getByRole("button", { name: "Save application" }).click();
+    await page.waitForURL(origin + "/login");
+    await fillAccount(page, "new-tab@example.test");
+    await page.getByRole("button", { name: "Log in" }).click();
+    await page.waitForURL(formUrl);
+    assert.equal(await page.getByLabel("Company", { exact: true }).inputValue(), "");
+    assert.equal(await page.getByLabel("Notes").inputValue(), "");
   });
 
   await t.test(

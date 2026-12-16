@@ -2,11 +2,12 @@
 // PLAYWRIGHT_MODULE and CHROMIUM_PATH support custom installations.
 
 import assert from "node:assert/strict";
+import { Buffer } from "node:buffer";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { preview } from "vite";
 
-test("login restores the requested URL and a failed save retains the draft for retry", async (t) => {
+async function openBrowser(t) {
   const { chromium } = await import(
     process.env.PLAYWRIGHT_MODULE || "playwright"
   );
@@ -28,8 +29,12 @@ test("login restores the requested URL and a failed save retains the draft for r
 
   const page = await browser.newPage();
   const { port } = server.httpServer.address();
+  return { page, origin: `http://127.0.0.1:${port}` };
+}
 
-  const destination = `http://127.0.0.1:${port}/applications/new?source=dashboard#form`;
+test("login restores the requested URL and a failed save retains the draft for retry", async (t) => {
+  const { page, origin } = await openBrowser(t);
+  const destination = origin + "/applications/new?source=dashboard#form";
 
   let isLoginFailureEnabled = true;
   let releaseLogin;
@@ -174,3 +179,105 @@ test("login restores the requested URL and a failed save retains the draft for r
   assert.equal(savedApplication.status, "Saved");
   assert.equal(savedApplication.applied_date, null);
 });
+
+function mockSession(id) {
+  const claims = Buffer.from(JSON.stringify({ sid: id })).toString("base64url");
+  return {
+    accessToken: "mock." + claims + ".signature",
+    user: { id, name: id, email: id + "@example.test" },
+  };
+}
+
+test("logout waits for in-progress renewal", { timeout: 15_000 }, async (t) => {
+  const { page, origin } = await openBrowser(t);
+  const renewalStarted = Promise.withResolvers();
+  const releaseRenewal = Promise.withResolvers();
+  const events = [];
+  t.after(() => releaseRenewal.resolve());
+  await page.route("**/api/**", async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    let data;
+    switch (path) {
+      case "/api/auth/session":
+        if (route.request().headers()["x-session-id"]) {
+          renewalStarted.resolve();
+          await releaseRenewal.promise;
+          events.push("renewed");
+        }
+        data = mockSession("tester");
+        break;
+      case "/api/auth/logout":
+        events.push("logged out");
+        break;
+      case "/api/applications":
+        if (!events.length) return route.fulfill({ status: 401, json: {} });
+        data = { items: [], page: 1 };
+        break;
+      case "/api/applications/stats":
+        data = { counts: {}, total: 0 };
+        break;
+    }
+    await route.fulfill({ json: { data } });
+  });
+
+  await page.goto(origin + "/dashboard");
+  await renewalStarted.promise;
+  await page.locator('summary[aria-label="Account"]').click();
+  await page.getByRole("button", { name: "Log out" }).click();
+  await page.waitForFunction(async () => {
+    const { pending } = await document.defaultView.navigator.locks.query();
+    return pending.some((lock) => lock.name === "roleward-refresh");
+  });
+  releaseRenewal.resolve();
+  await page.waitForURL("**/login");
+  assert.deepEqual(events, ["renewed", "logged out"]);
+});
+
+for (const account of ["alice", "bob"]) {
+  test(`an interrupted draft returns only to its owner when ${account} logs in`, async (t) => {
+    const { page, origin } = await openBrowser(t);
+    const destination = origin + "/applications/new";
+    const keys = [];
+    await page.route("**/api/**", async (route) => {
+      const request = route.request();
+      const path = new URL(request.url()).pathname;
+      if (path === "/api/auth/session" && !keys.length) {
+        return route.fulfill({ json: { data: mockSession("alice") } });
+      }
+      if (path === "/api/auth/login") {
+        return route.fulfill({ json: { data: mockSession(account) } });
+      }
+      if (path === "/api/applications" && request.method() === "POST") {
+        keys.push(request.headers()["idempotency-key"]);
+        if (keys.length > 1) {
+          return route.fulfill({ status: 503, json: { message: "Retry captured" } });
+        }
+      }
+      return route.fulfill({ status: 401, json: { message: "Please log in." } });
+    });
+
+    await page.goto(destination);
+    const company = page.getByLabel("Company", { exact: true });
+    await company.fill("Example employer");
+    await page.getByLabel("Job role").fill("Engineer");
+    await page.getByLabel("Notes").fill("Private draft notes");
+    const save = page.getByRole("button", { name: "Save application" });
+    await save.click();
+    await page.waitForURL("**/login");
+    await page.getByLabel("Email address").fill(account + "@example.test");
+    await page.getByLabel("Password", { exact: true }).fill("test-password");
+    await page.getByRole("button", { name: "Log in" }).click();
+    await page.waitForURL(destination);
+
+    if (account === "alice") {
+      assert.equal(await company.inputValue(), "Example employer");
+      await save.click();
+      await page.getByText("Retry captured").waitFor();
+      assert.ok(keys[0]);
+      assert.equal(keys[1], keys[0]);
+    } else {
+      assert.equal(await company.inputValue(), "");
+      assert.equal(await page.getByLabel("Notes").inputValue(), "");
+    }
+  });
+}

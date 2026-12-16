@@ -1,4 +1,4 @@
-import { useDeferredValue } from "react";
+import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router";
 import { Search } from "lucide-react";
 import {
@@ -15,21 +15,27 @@ const FILTER_KEYS = ["search", "status", "sort", "page"];
 
 export default function Applications() {
   const [filters, setFilters] = useSearchParams();
-  const deferredFilters = useDeferredValue(filters);
+  const search = filters.get("search") || "";
+  const [debouncedSearch, setDebouncedSearch] = useState(search);
+  useEffect(() => {
+    const timeout = window.setTimeout(() => setDebouncedSearch(search), 300);
+    return () => window.clearTimeout(timeout);
+  }, [search]);
 
   const apiFilters = new URLSearchParams();
 
   for (const key of FILTER_KEYS) {
-    const value = deferredFilters.get(key);
+    const value = filters.get(key);
 
     if (value) apiFilters.set(key, value);
   }
 
-  const resource = useResource(`/applications?${apiFilters}`);
+  const resource = useResource(
+    search === debouncedSearch ? `/applications?${apiFilters}` : null,
+  );
   const summary = useResource("/applications/stats");
 
   const selectedStatus = filters.get("status") || "";
-  const search = filters.get("search") || "";
   const sort = filters.get("sort") || "newest";
 
   function setFilter(key, value) {

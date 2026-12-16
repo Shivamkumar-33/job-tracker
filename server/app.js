@@ -5,7 +5,7 @@ import cors from "cors";
 import helmet from "helmet";
 import cookieParser from "cookie-parser";
 
-import { pool } from "./database/runtimeDatabase.js";
+import { verifySessionDatabase } from "./database/runtimeDatabase.js";
 import { requireUser } from "./middleware/auth.js";
 import { errorHandler, fail, send } from "./middleware/errors.js";
 import authRoutes from "./routes/authRoutes.js";
@@ -85,7 +85,7 @@ app.use("/api", express.json({ limit: "32kb" }), cookieParser());
 // Health check
 app.get("/api/health", async (req, res) => {
   try {
-    await pool.query("SELECT 1");
+    await verifySessionDatabase();
   } catch {
     fail(503, "Database unavailable.");
   }

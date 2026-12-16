@@ -154,12 +154,16 @@ function verifyAccess(token, ignoreExpiration = false) {
 
 export async function revokeSession(token, refresh) {
   const access = verifyAccess(token, true);
+  const cookieId = refreshId(refresh);
+  // A different tab may have replaced this tab's refresh cookie.
+  const fallbackId = access ? null : cookieId;
   await pool.query(
     `DELETE FROM app_private.auth_sessions s WHERE (s.id = $1 AND s.user_id = $2)
      OR (s.id = $3 AND (s.refresh_token_hash = $4 OR EXISTS
        (SELECT 1 FROM app_private.used_refresh_tokens WHERE session_id = s.id AND token_hash = $4)))`,
-    [access?.sid, access?.sub, refreshId(refresh), typeof refresh === "string" ? digest(refresh) : null],
+    [access?.sid, access?.sub, fallbackId, fallbackId ? digest(refresh) : null],
   );
+  return !access || !cookieId || access.sid === cookieId;
 }
 
 export function bearerToken(req) {

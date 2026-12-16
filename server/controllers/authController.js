@@ -36,8 +36,11 @@ export async function restore(req, res) {
 }
 
 export async function logout(req, res) {
-  await revokeSession(bearerToken(req), req.cookies[SESSION_COOKIE_NAME]);
-  res.clearCookie(SESSION_COOKIE_NAME, SESSION_COOKIE_OPTIONS);
+  const clearCookie = await revokeSession(
+    bearerToken(req),
+    req.cookies[SESSION_COOKIE_NAME],
+  );
+  if (clearCookie) res.clearCookie(SESSION_COOKIE_NAME, SESSION_COOKIE_OPTIONS);
   return send(res, null);
 }
 

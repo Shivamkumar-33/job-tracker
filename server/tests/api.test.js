@@ -238,6 +238,24 @@ test("Roleward account isolation, CRUD, filters, and status counts", async (t) =
   }
 
   await call(200, "/health");
+  await t.test("health rejects missing session token write privileges", async () => {
+    const admin = new pg.Pool({ connectionString: upgradeUrl.href });
+    try {
+      await admin.query(`
+        REVOKE INSERT (token_hash) ON app_private.used_refresh_tokens
+        FROM shortlist_runtime
+      `);
+      await assert.rejects(runtime.verifyRuntimeDatabase(), /migration 006/);
+      await call(503, "/health");
+    } finally {
+      await admin.query(`
+        GRANT INSERT (token_hash) ON app_private.used_refresh_tokens
+        TO shortlist_runtime
+      `);
+      await admin.end();
+    }
+    await call(200, "/health");
+  });
   await call(200, "/auth/logout", "POST", undefined, "roleward_refresh=j%3A%7B%7D");
   const legacyLogin = await call(200, "/auth/login", "POST", {
     email: "legacy@example.test",
@@ -383,6 +401,39 @@ test("Roleward account isolation, CRUD, filters, and status counts", async (t) =
       email: "bob@example.test",
     })
   ).cookie.split(";")[0];
+
+  await t.test("a lost refresh response requires login once the old cookie ages out", async () => {
+    const old = (await call(200, "/auth/login", "POST", { email: publicUser.email, password })).cookie.split(";")[0];
+    await call(200, "/auth/session", "POST", undefined, old);
+    // Keep sending the old cookie, as a browser would if it never received Set-Cookie.
+    await call(409, "/auth/session", "POST", undefined, old);
+    const admin = new pg.Pool({ connectionString: upgradeUrl.href });
+    try {
+      const sessionId = old.split("=")[1].split(".")[0];
+      await admin.query(
+        "UPDATE app_private.used_refresh_tokens SET used_at = now() - interval '4 seconds' WHERE session_id = $1",
+        [sessionId],
+      );
+      await call(401, "/auth/session", "POST", undefined, old);
+      const fresh = (await call(200, "/auth/login", "POST", { email: publicUser.email, password })).cookie.split(";")[0];
+      assert.deepEqual((await call(200, "/auth/me", "GET", undefined, fresh)).data, publicUser);
+    } finally {
+      await admin.end();
+    }
+  });
+
+  await t.test("logout with a different tab's cookie revokes only the bearer session", async () => {
+    const oldTab = (await call(200, "/auth/login", "POST", { email: publicUser.email, password })).cookie.split(";")[0];
+    const oldTabToken = accessTokens.get(oldTab);
+    const logout = await call(200, "/auth/logout", "POST", undefined, bob, {
+      Authorization: "Bearer " + oldTabToken,
+    });
+    assert.equal(logout.cookie, null);
+    await call(401, "/auth/me", "GET", undefined, oldTab);
+    await call(401, "/auth/session", "POST", undefined, oldTab);
+    await call(200, "/auth/me", "GET", undefined, bob);
+  });
+
   assert.deepEqual(
     (await call(200, "/auth/me", "GET", undefined, alice)).data,
     publicUser,

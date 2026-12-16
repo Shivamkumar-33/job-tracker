@@ -1,8 +1,18 @@
 import axios from "axios";
 
-const httpClient = axios.create({ baseURL: "/api", withCredentials: true });
+const httpClient = axios.create({
+  baseURL: "/api",
+  withCredentials: true,
+  timeout: 30_000,
+});
+const sessionChanges = new Set([
+  "/auth/login",
+  "/auth/register",
+  "/auth/logout",
+]);
 let accessToken;
 let pendingRefresh;
+let sessionQueue = Promise.resolve();
 
 export function setAccessToken(token) {
   accessToken = token;
@@ -29,6 +39,14 @@ async function send(
     return response.data.data;
   } catch (error) {
     if (axios.isCancel(error)) throw error;
+    if (error.code === "ECONNABORTED" || error.code === "ETIMEDOUT") {
+      throw new Error(
+        idempotencyKey
+          ? "The request timed out. Your application may have been saved. Retry with the same details to avoid a duplicate."
+          : "The request timed out. Try again.",
+        { cause: error },
+      );
+    }
     throw Object.assign(
       new Error(
         error.response?.data?.message || "Could not reach Roleward. Try again.",
@@ -38,6 +56,15 @@ async function send(
       },
     );
   }
+}
+
+function runSessionRequest(request) {
+  // Cookie-writing requests share a lock so a late refresh cannot overwrite a login or logout.
+  if (navigator.locks) return navigator.locks.request("roleward-refresh", request);
+
+  const operation = sessionQueue.then(request);
+  sessionQueue = operation.catch(() => {});
+  return operation;
 }
 
 function renew(sessionId) {
@@ -53,10 +80,7 @@ function renew(sessionId) {
         return send("/auth/session", options);
       }
     };
-    const operation = navigator.locks
-      ? navigator.locks.request("roleward-refresh", refresh)
-      : refresh();
-    pendingRefresh = operation.finally(() => {
+    pendingRefresh = runSessionRequest(refresh).finally(() => {
       pendingRefresh = null;
     });
   }
@@ -71,6 +95,9 @@ function sessionId(token) {
 export async function requestApi(path, options = {}) {
   if (path === "/auth/session") return renew();
   const token = accessToken;
+  if (sessionChanges.has(path)) {
+    return runSessionRequest(() => send(path, options, token));
+  }
   try {
     return await send(path, options, token);
   } catch (error) {

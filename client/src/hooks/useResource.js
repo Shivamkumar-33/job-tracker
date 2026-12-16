@@ -6,6 +6,8 @@ export function useResource(path) {
   const [revision, setRevision] = useState(0);
 
   useEffect(() => {
+    if (!path) return;
+
     const controller = new AbortController();
     const { signal } = controller;
 

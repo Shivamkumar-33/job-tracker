@@ -6,6 +6,36 @@ pg.types.setTypeParser(pg.types.builtins.DATE, (value) => value);
 
 export const pool = createDatabasePool("DATABASE_URL");
 
+export async function verifySessionDatabase() {
+  const {
+    rows: [session],
+  } = await pool.query(`
+    SELECT
+      has_schema_privilege(current_user, 'app_private', 'USAGE')
+      AND has_column_privilege(current_user, used_tokens, 'token_hash', 'SELECT')
+      AND has_column_privilege(current_user, used_tokens, 'session_id', 'SELECT')
+      AND has_column_privilege(current_user, used_tokens, 'used_at', 'SELECT')
+      AND has_column_privilege(current_user, used_tokens, 'token_hash', 'INSERT')
+      AND has_column_privilege(current_user, used_tokens, 'session_id', 'INSERT')
+      AND has_column_privilege(current_user, sessions, 'id', 'INSERT')
+      AND has_column_privilege(current_user, sessions, 'id', 'SELECT')
+      AND has_column_privilege(current_user, sessions, 'last_used_at', 'SELECT')
+      AND has_column_privilege(current_user, sessions, 'last_used_at', 'UPDATE')
+      AND has_column_privilege(current_user, sessions, 'refresh_token_hash', 'UPDATE')
+      AS ready
+    FROM (
+      SELECT to_regclass('app_private.used_refresh_tokens') AS used_tokens,
+             to_regclass('app_private.auth_sessions') AS sessions
+    ) AS auth_tables
+  `);
+
+  if (!session?.ready) {
+    throw new Error(
+      "Apply migration 006 and check shortlist_runtime session grants.",
+    );
+  }
+}
+
 export async function verifyRuntimeDatabase() {
   const {
     rows: [role],
@@ -42,6 +72,8 @@ export async function verifyRuntimeDatabase() {
       "Run migrations and connect as the restricted shortlist_runtime role."
     );
   }
+
+  await verifySessionDatabase();
 
   const queries = [
     "SELECT id FROM app_private.users LIMIT 0",

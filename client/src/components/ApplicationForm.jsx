@@ -17,16 +17,25 @@ export default function ApplicationForm({ row, onSave }) {
   const { user } = useAuth();
   const draftKey = user.id + "/" + (row?.id || "new");
   const { form, bind } = useFormFields(() =>
-    interruptedDraft?.key === draftKey ? interruptedDraft.form : applicationFields(row),
+    interruptedDraft?.key === draftKey
+      ? interruptedDraft.form
+      : applicationFields(row),
+  );
+  const [requestKeys] = useState(() =>
+    interruptedDraft?.key === draftKey
+      ? interruptedDraft.requestKeys
+      : new Map(),
   );
   useEffect(() => {
     interruptedDraft = undefined;
+  }, []);
+  useEffect(() => {
     function remember() {
-      interruptedDraft = { key: draftKey, form };
+      interruptedDraft = { key: draftKey, form, requestKeys };
     }
     window.addEventListener("roleward:session-expired", remember);
     return () => window.removeEventListener("roleward:session-expired", remember);
-  }, [draftKey, form]);
+  }, [draftKey, form, requestKeys]);
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState("");
 
@@ -43,7 +52,18 @@ export default function ApplicationForm({ row, onSave }) {
     setIsSaving(true);
 
     try {
-      await onSave(applicationPayload(form));
+      const data = applicationPayload(form);
+      let idempotencyKey;
+      if (!row) {
+        // Retain a separate request key for each submitted version of the draft.
+        const payload = JSON.stringify(data);
+        idempotencyKey = requestKeys.get(payload);
+        if (!idempotencyKey) {
+          idempotencyKey = window.crypto.randomUUID();
+          requestKeys.set(payload, idempotencyKey);
+        }
+      }
+      await onSave(data, idempotencyKey);
     } catch (err) {
       setError(err?.message || "Failed to save application.");
     } finally {
