@@ -18,7 +18,7 @@ export default function App() {
       <Routes>
         <Route index element={<Home />} />
         <Route path="login" element={<Account key="login" />} />
-        <Route path="register" element={<Account key="register" register />} />
+        <Route path="register" element={<Account key="register" isRegistering />} />
 
         <Route element={<ProtectedRoute />}>
           <Route element={<DashboardLayout />}>

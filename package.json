@@ -1,5 +1,5 @@
 {
-  "name": "careerpilot",
+  "name": "roleward",
   "private": true,
   "engines": {
     "node": "^24.12.0 || ^26.0.0"
@@ -9,18 +9,20 @@
     "server"
   ],
   "scripts": {
-    "dev": "npm run dev -w @careerpilot/client",
-    "start": "npm run start -w @careerpilot/server",
-    "build": "npm run build -w @careerpilot/client",
-    "db:setup": "npm run db:setup -w @careerpilot/server",
-    "test": "npm test -w @careerpilot/server",
+    "dev": "npm run dev -w client",
+    "start": "npm run start -w server",
+    "build": "npm run build -w client",
+    "db:setup": "npm run db:setup -w server",
+    "test": "npm test -w server",
     "test:browser": "npm run build && node --test client/tests/*.browser.mjs",
-    "lint": "eslint client/src server shared",
+    "test:browser:mocked": "npm run build && node --test client/tests/applicationForm.browser.mjs client/tests/responsive.browser.mjs",
+    "lint": "eslint client/src client/tests server shared",
     "format": "prettier --write client/src server shared"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
     "eslint": "10.16.0",
+    "playwright": "1.62.1",
     "prettier": "3.10.2"
   }
 }

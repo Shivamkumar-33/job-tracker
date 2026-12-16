@@ -1,11 +1,11 @@
 import { readdir, readFile } from "node:fs/promises";
 
-const migrationsFolder = new URL("./migrations/", import.meta.url);
-const migrationPattern = /^\d{3}_[a-z_]+\.sql$/;
+const MIGRATIONS_DIRECTORY = new URL("./migrations/", import.meta.url);
+const MIGRATION_FILENAME_PATTERN = /^\d{3}_[a-z_]+\.sql$/;
 
 export async function migrate(pool) {
-  const files = (await readdir(migrationsFolder))
-    .filter((file) => migrationPattern.test(file))
+  const files = (await readdir(MIGRATIONS_DIRECTORY))
+    .filter((file) => MIGRATION_FILENAME_PATTERN.test(file))
     .sort();
 
   const client = await pool.connect();
@@ -40,7 +40,7 @@ export async function migrate(pool) {
 
     for (const file of pendingFiles) {
       const sql = await readFile(
-        new URL(file, migrationsFolder),
+        new URL(file, MIGRATIONS_DIRECTORY),
         "utf8",
       );
 

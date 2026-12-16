@@ -1,6 +1,6 @@
-# Shortlist - Job application tracker
+# Roleward - Job application tracker
 
-Shortlist lets each user create, view, edit, delete, and search their own job applications. The dashboard shows a count for every status and filters by company and status. React Router handles navigation, React Context holds the signed-in user, and Express verifies the Bearer JWT and its database session before accessing applications in PostgreSQL.
+Roleward lets each user create, view, edit, delete, and search their own job applications. The dashboard shows a count for every status and filters by company and status. React Router handles navigation, React Context holds the signed-in user, and Express verifies the Bearer JWT and its database session before accessing applications in PostgreSQL.
 
 ## Run locally
 
@@ -10,7 +10,7 @@ Use Node 26 or Node 24.12+, npm, and a PostgreSQL database. Run the commands fro
 2. Create an application database in PostgreSQL. Using a role with permission to create roles, run [runtime-role.sql](server/database/runtime-role.sql) once per PostgreSQL server. Set a unique password with the interactive `psql` command `\password shortlist_runtime`.
 3. Copy `server/.env.example` to `server/.env`. Set `DATABASE_URL` to the application database using `shortlist_runtime`, and set `FRONTEND_ORIGIN=http://localhost:3000,http://localhost:5173`. Generate `JWT_SECRET` with `node -p "require('node:crypto').randomBytes(32).toString('hex')"`.
 4. Set `MIGRATION_DATABASE_URL` in the migration shell to the same database using the schema owner. Run `npm run db:setup`. The runner records applied migrations and can be rerun safely.
-5. Run `npm run build` and `npm start`. Open [Shortlist locally](http://localhost:3000) and register an account. For frontend development, keep Express running and run `npm run dev` in another terminal.
+5. Run `npm run build` and `npm start`. Open [Roleward locally](http://localhost:3000) and register an account. For frontend development, keep Express running and run `npm run dev` in another terminal.
 
 ## API routes
 
@@ -57,7 +57,46 @@ If the old deployment seeded the shared reviewer account, disable its published 
 
 ## Verify
 
-Run `npm run lint` and `npm run build`. For `npm test`, use a dedicated local PostgreSQL server and set `TEST_DATABASE_URL` to a database whose name contains `test`. The login must be allowed to create databases and roles. Use a server without an existing `shortlist_runtime` role since the test provisions and deletes its own restricted login. The suite creates temporary databases, exercises fresh and legacy migrations, and runs registration, login, and application requests using the restricted login.
+Run these commands from the repository root. On Windows, use `npm.cmd` if PowerShell blocks `npm.ps1`.
+
+```sh
+npm ci
+npx playwright install chromium
+npm run lint
+npm run build
+```
+
+For the integration and full-stack browser tests, start a fresh PostgreSQL cluster bound to loopback. Use a free port and an unused directory. This example uses PostgreSQL commands on your PATH and trust authentication for the temporary loopback-only cluster.
+
+```sh
+initdb -D .local-run/roleward-test-db -U roleward_test --auth=trust --encoding=UTF8
+pg_ctl -D .local-run/roleward-test-db -l .local-run/roleward-test.log -o "-h 127.0.0.1 -p 55477" -w start
+createdb -h 127.0.0.1 -p 55477 -U roleward_test roleward_test
+```
+
+Set `TEST_DATABASE_URL` in the current shell. In PowerShell, run:
+
+```powershell
+$env:TEST_DATABASE_URL = "postgresql://roleward_test@127.0.0.1:55477/roleward_test"
+```
+
+In Bash, run:
+
+```sh
+export TEST_DATABASE_URL=postgresql://roleward_test@127.0.0.1:55477/roleward_test
+```
+
+Run the suites in order. Each suite provisions its own temporary databases and a restricted `shortlist_runtime` login, then drops them after the run. Keep this cluster dedicated to testing and run one database suite at a time on it.
+
+| Command | Coverage |
+| --- | --- |
+| `npm test` | Validation and status choices, fresh and legacy migrations, real API requests, session expiry and revocation, permissions, and application CRUD and queries |
+| `npm run test:browser` | Builds the client and runs both mocked suites plus Chromium against Express and PostgreSQL |
+| `npm run test:browser:mocked` | Builds the client and runs the two mocked suites without PostgreSQL |
+
+The full-stack browser suite starts Express on a free loopback port and uses synthetic accounts. It covers registration, session restoration, validation, ownership, CRUD, filters and pagination, failure recovery, and responsive light and dark layouts. The test commands use the shell's `TEST_DATABASE_URL`. The production client build and test commands skip local environment files. Set `CHROMIUM_PATH` only if using a custom Chromium executable.
+
+When finished, stop the temporary database server with `pg_ctl -D .local-run/roleward-test-db -m fast -w stop`.
 
 ## Coding standards
 

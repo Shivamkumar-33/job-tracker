@@ -1,6 +1,6 @@
 import axios from "axios";
 
-const client = axios.create({
+const httpClient = axios.create({
   baseURL: "/api",
   withCredentials: true,
 });
@@ -10,12 +10,15 @@ export function setAccessToken(token) {
   accessToken = token;
 }
 
-export async function api(path, { method = "GET", data, signal } = {}) {
+export async function requestApi(
+  path,
+  { method = "GET", data, signal, idempotencyKey } = {},
+) {
   const requestMethod = method.toUpperCase();
 
   const token = accessToken;
   try {
-    const response = await client.request({
+    const response = await httpClient.request({
       url: path,
       method: requestMethod,
       data,
@@ -23,23 +26,24 @@ export async function api(path, { method = "GET", data, signal } = {}) {
       headers: {
         ...(token && { Authorization: `Bearer ${token}` }),
         ...(requestMethod !== "GET" && { "X-CSRF-Protection": "1" }),
+        ...(idempotencyKey && { "Idempotency-Key": idempotencyKey }),
       },
     });
 
     return response.data.data;
-  } catch (err) {
-    if (axios.isCancel(err)) throw err;
+  } catch (error) {
+    if (axios.isCancel(error)) throw error;
 
-    const status = err.response?.status;
+    const status = error.response?.status;
     const message =
-      err.response?.data?.message || "Could not reach Shortlist. Try again.";
+      error.response?.data?.message || "Could not reach Roleward. Try again.";
 
     if (
       status === 401 &&
       token === accessToken &&
       (path === "/auth/me" || !path.startsWith("/auth/"))
     ) {
-      window.dispatchEvent(new Event("careerpilot:expired"));
+      window.dispatchEvent(new Event("roleward:session-expired"));
     }
 
     throw Object.assign(new Error(message), { status });

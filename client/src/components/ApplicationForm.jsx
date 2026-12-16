@@ -1,12 +1,12 @@
 import { useState } from "react";
 import { Link } from "react-router";
 import { useFormFields } from "../hooks/useFormFields.js";
-import { priorities, sources, statuses } from "../utils/data.js";
+import { APPLICATION_PRIORITIES, APPLICATION_SOURCES, APPLICATION_STATUSES } from "../../../shared/applicationChoices.mjs";
 import {
   applicationFields,
   applicationPayload,
 } from "../utils/applicationForm.js";
-import { ErrorMessage } from "./ui.jsx";
+import { ErrorMessage } from "./SharedComponents.jsx";
 
 export default function ApplicationForm({ row, onSave }) {
   const { form, bind } = useFormFields(() => applicationFields(row));
@@ -49,7 +49,7 @@ export default function ApplicationForm({ row, onSave }) {
       <label>
         Status
         <select {...bind("status")}>
-          {statuses.map((status) => (
+          {APPLICATION_STATUSES.map((status) => (
             <option key={status} value={status}>
               {status}
             </option>
@@ -70,7 +70,7 @@ export default function ApplicationForm({ row, onSave }) {
         Source
         <select {...bind("source")}>
           <option value="">Select a source</option>
-          {sources.map((source) => (
+          {APPLICATION_SOURCES.map((source) => (
             <option key={source} value={source}>
               {source}
             </option>
@@ -82,7 +82,7 @@ export default function ApplicationForm({ row, onSave }) {
         Priority
         <select {...bind("priority")}>
           <option value="">Set priority</option>
-          {priorities.map((priority) => (
+          {APPLICATION_PRIORITIES.map((priority) => (
             <option key={priority} value={priority}>
               {priority}
             </option>

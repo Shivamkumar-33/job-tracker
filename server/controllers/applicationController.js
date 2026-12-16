@@ -10,7 +10,7 @@ import { fail, found, send } from "../middleware/errors.js";
 
 const IDEMPOTENCY_KEY_PATTERN = /^[a-zA-Z0-9_-]{1,128}$/;
 
-export async function list(req, res) {
+export async function listApplicationRecords(req, res) {
   const applications = await listApplications(
     req.user.id,
     req.validated.query
@@ -19,13 +19,13 @@ export async function list(req, res) {
   return send(res, applications);
 }
 
-export async function stats(req, res) {
+export async function getApplicationSummary(req, res) {
   const summary = await getApplicationStats(req.user.id);
 
   return send(res, summary);
 }
 
-export async function get(req, res) {
+export async function getApplicationRecord(req, res) {
   const application = await getApplication(
     req.user.id,
     req.validated.params.id
@@ -34,7 +34,7 @@ export async function get(req, res) {
   return send(res, found(application));
 }
 
-export async function create(req, res) {
+export async function createApplicationRecord(req, res) {
   const requestKey = req.get("Idempotency-Key");
 
   if (
@@ -44,13 +44,13 @@ export async function create(req, res) {
     fail(400, "Send a valid Idempotency-Key.");
   }
 
-  const { application, conflict } = await createApplication(
+  const { application, hasConflict } = await createApplication(
     req.user.id,
     req.validated.body,
     requestKey
   );
 
-  if (conflict) {
+  if (hasConflict) {
     fail(
       409,
       "This Idempotency-Key was used with different application details."
@@ -64,7 +64,7 @@ export async function create(req, res) {
   return send(res, application, 201);
 }
 
-export async function update(req, res) {
+export async function updateApplicationRecord(req, res) {
   const application = await updateApplication(
     req.user.id,
     req.validated.params.id,
@@ -74,7 +74,7 @@ export async function update(req, res) {
   return send(res, found(application));
 }
 
-export async function remove(req, res) {
+export async function deleteApplicationRecord(req, res) {
   const application = await deleteApplication(
     req.user.id,
     req.validated.params.id

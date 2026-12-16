@@ -126,13 +126,13 @@ main.auth-page {
 }
 
 :root[data-theme="light"] .auth-showcase img {
-  content: url("/career-portal-light.webp");
+  content: url("/account-preview-light.webp");
   mix-blend-mode: multiply;
 }
 
 @media (prefers-color-scheme: light) {
   :root:not([data-theme]) .auth-showcase img {
-    content: url("/career-portal-light.webp");
+    content: url("/account-preview-light.webp");
   mix-blend-mode: multiply;
   }
 }

@@ -1,10 +1,10 @@
-﻿import { useState } from "react";
+import { useState } from "react";
 import { ArrowUpRight, LayoutDashboard, Plus, Search } from "lucide-react";
 import { Link } from "react-router";
-import { statuses } from "../utils/data.js";
-import { StatusBadge } from "./ui.jsx";
+import { APPLICATION_STATUSES } from "../../../shared/applicationChoices.mjs";
+import { StatusBadge } from "./SharedComponents.jsx";
 
-const samples = [
+const PREVIEW_APPLICATIONS = [
   ["Notion", "Product Designer", "Interview"],
   ["Google", "Frontend Engineer", "Applied"],
   ["Spotify", "UX Researcher", "Saved"],
@@ -12,7 +12,7 @@ const samples = [
   ["Microsoft", "Product Manager", "Rejected"],
 ];
 
-function Rows({ rows }) {
+function PreviewApplicationRows({ rows }) {
   return (
     <ul className="rw-rows">
       {rows.map(([company, role, status]) => (
@@ -34,13 +34,13 @@ function Rows({ rows }) {
   );
 }
 
-function Stats() {
+function PreviewStatusCounts() {
   return (
     <dl className="rw-stats">
-      {statuses.map((status) => (
+      {APPLICATION_STATUSES.map((status) => (
         <div key={status}>
           <dt>{status}</dt>
-          <dd>{samples.filter((row) => row[2] === status).length}</dd>
+          <dd>{PREVIEW_APPLICATIONS.filter((row) => row[2] === status).length}</dd>
         </div>
       ))}
     </dl>
@@ -49,7 +49,7 @@ function Stats() {
 
 export function DashboardPreview() {
   const [query, setQuery] = useState("");
-  const rows = samples.filter(([company]) =>
+  const rows = PREVIEW_APPLICATIONS.filter(([company]) =>
     company.toLowerCase().includes(query.trim().toLowerCase()),
   );
   return (
@@ -63,13 +63,13 @@ export function DashboardPreview() {
       <div className="rw-dashbody">
         <div className="rw-toolbar">
           <h2>
-            Applications <small>{samples.length}</small>
+            Applications <small>{PREVIEW_APPLICATIONS.length}</small>
           </h2>
           <Link className="rw-mini" to="/register">
             <Plus size={14} /> Add application
           </Link>
         </div>
-        <Stats />
+        <PreviewStatusCounts />
         <label className="rw-search">
           <Search size={16} />
           <input
@@ -80,7 +80,7 @@ export function DashboardPreview() {
             onChange={(event) => setQuery(event.target.value)}
           />
         </label>
-        <Rows rows={rows} />
+        <PreviewApplicationRows rows={rows} />
         {!rows.length && <p role="status">No matching companies.</p>}
       </div>
     </figure>
@@ -88,31 +88,31 @@ export function DashboardPreview() {
 }
 
 export function FeaturePreview({ type }) {
-  const [company, role, status] = samples[0];
+  const [company, role, status] = PREVIEW_APPLICATIONS[0];
   let content;
   switch (type) {
     case "Application management":
-      content = <Rows rows={samples.slice(0, 3)} />;
+      content = <PreviewApplicationRows rows={PREVIEW_APPLICATIONS.slice(0, 3)} />;
       break;
     case "Progress overview":
       content = (
         <>
           <strong className="rw-total">
-            {samples.length} <small>applications</small>
+            {PREVIEW_APPLICATIONS.length} <small>applications</small>
           </strong>
           <div className="rw-bar" aria-hidden="true">
-            {statuses.map((status) => (
+            {APPLICATION_STATUSES.map((status) => (
               <i key={status} />
             ))}
           </div>
-          <Stats />
+          <PreviewStatusCounts />
         </>
       );
       break;
     case "Application notes":
       content = (
         <>
-          <Rows rows={[samples[0]]} />
+          <PreviewApplicationRows rows={[PREVIEW_APPLICATIONS[0]]} />
           <h4>Interview notes</h4>
           <p>
             Prepare a walkthrough of the onboarding redesign. Ask how the team
@@ -127,7 +127,7 @@ export function FeaturePreview({ type }) {
           <div className="rw-filter">
             <Search size={16} /> Notion <span>Status · Interview</span>
           </div>
-          <Rows rows={[samples[0]]} />
+          <PreviewApplicationRows rows={[PREVIEW_APPLICATIONS[0]]} />
         </>
       );
       break;

@@ -1,12 +1,12 @@
 import { z } from "zod";
 import {
-  priorities,
-  sources,
-  statuses,
+  APPLICATION_PRIORITIES,
+  APPLICATION_SOURCES,
+  APPLICATION_STATUSES,
 } from "../../shared/applicationChoices.mjs";
 
 const id = z.uuid();
-const status = z.enum(statuses);
+const status = z.enum(APPLICATION_STATUSES);
 
 const requiredText = (label, maxLength) =>
   z.string().trim().min(1, `Enter ${label}.`).max(maxLength);
@@ -36,14 +36,14 @@ const password = z
     "Use at most 72 bytes for your password.",
   );
 
-export const idParams = z.object({ id });
+export const APPLICATION_ID_PARAMS_SCHEMA = z.object({ id });
 
-export const credentials = z.strictObject({
+export const CREDENTIALS_SCHEMA = z.strictObject({
   email,
   password,
 });
 
-export const registration = credentials
+export const REGISTRATION_SCHEMA = CREDENTIALS_SCHEMA
   .extend({
     firstName: requiredText("your first name", 120).optional(),
     lastName: requiredText("your last name", 120).optional(),
@@ -62,7 +62,7 @@ export const registration = credentials
     },
   );
 
-export const application = z
+export const APPLICATION_BODY_SCHEMA = z
   .strictObject({
     company: requiredText("a company", 160),
     role: requiredText("a role", 160),
@@ -70,16 +70,16 @@ export const application = z
     applied_date: optionalDate,
     notes: requiredText("notes", 4000),
     job_url: optionalUrl,
-    source: z.enum(sources).nullish(),
+    source: z.enum(APPLICATION_SOURCES).nullish(),
     location: optionalText(200),
-    priority: z.enum(priorities).nullish(),
+    priority: z.enum(APPLICATION_PRIORITIES).nullish(),
   })
   .refine((input) => input.status === "Saved" || Boolean(input.applied_date), {
     message: "Enter the applied date.",
     path: ["applied_date"],
   });
 
-export const listQuery = z.strictObject({
+export const APPLICATION_LIST_QUERY_SCHEMA = z.strictObject({
   page: z.coerce.number().int().min(1).max(100_000_000).default(1),
   limit: z.coerce.number().int().min(1).max(50).default(25),
   search: z.string().trim().max(160).optional(),

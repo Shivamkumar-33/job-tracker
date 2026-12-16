@@ -3,12 +3,12 @@ import { Link, useNavigate, useParams } from "react-router";
 import {
   ErrorMessage,
   PageHeading,
-  Resource,
+  ResourceState,
   StatusBadge,
-} from "../components/ui.jsx";
+} from "../components/SharedComponents.jsx";
 import { useResource } from "../hooks/useResource.js";
-import { dateLabel } from "../utils/data.js";
-import { api } from "../services/api.js";
+import { formatApplicationDate } from "../utils/formatApplicationDate.js";
+import { requestApi } from "../services/apiClient.js";
 
 export default function ApplicationDetails() {
   const { id } = useParams();
@@ -27,17 +27,17 @@ function ApplicationDetailsContent({ id }) {
   async function handleDelete({ role, company }) {
     if (isDeleting) return;
 
-    const confirmed = window.confirm(
+    const isDeletionConfirmed = window.confirm(
       `Delete your ${role} application at ${company}?`
     );
 
-    if (!confirmed) return;
+    if (!isDeletionConfirmed) return;
 
     setError("");
     setIsDeleting(true);
 
     try {
-      await api(applicationPath, { method: "DELETE" });
+      await requestApi(applicationPath, { method: "DELETE" });
       navigate("/applications");
     } catch (err) {
       setError(err?.message || "Failed to delete application.");
@@ -47,7 +47,7 @@ function ApplicationDetailsContent({ id }) {
   }
 
   return (
-    <Resource resource={resource}>
+    <ResourceState resource={resource}>
       {(application) => {
         const {
           company,
@@ -63,7 +63,7 @@ function ApplicationDetailsContent({ id }) {
 
         const details = [
           { label: "Status", value: <StatusBadge status={status} /> },
-          { label: "Applied date", value: dateLabel(applied_date) },
+          { label: "Applied date", value: formatApplicationDate(applied_date) },
           { label: "Source", value: source },
           { label: "Location", value: location },
           { label: "Priority", value: priority },
@@ -132,6 +132,6 @@ function ApplicationDetailsContent({ id }) {
           </>
         );
       }}
-    </Resource>
+    </ResourceState>
   );
 }

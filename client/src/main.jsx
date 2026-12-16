@@ -2,11 +2,12 @@ import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router";
 import App from "./App.jsx";
 import { AuthProvider } from "./context/AuthContext.jsx";
+import { readSavedTheme } from "./utils/themeStorage.js";
 import "./index.css";
 
 function initializeTheme() {
   try {
-    const theme = window.localStorage.getItem("shortlist-theme");
+    const theme = readSavedTheme();
 
     if (theme === "light" || theme === "dark") {
       document.documentElement.dataset.theme = theme;

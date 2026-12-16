@@ -9,7 +9,7 @@ import {
   UserRound,
 } from "lucide-react";
 import { Link, Navigate } from "react-router";
-import { Brand } from "../components/ui.jsx";
+import { Brand } from "../components/SharedComponents.jsx";
 import { ThemeToggle } from "../layouts/DashboardLayout.jsx";
 import {
   DashboardPreview,
@@ -18,7 +18,7 @@ import {
 import { useAuth } from "../context/AuthContext.jsx";
 import "./landing.css";
 
-const features = [
+const LANDING_FEATURES = [
   [
     "Application management",
     "Every application. One place.",
@@ -50,7 +50,7 @@ const features = [
     "Add your first application",
   ],
 ];
-const steps = [
+const WORKFLOW_STEPS = [
   [
     UserRound,
     "Create your account",
@@ -75,7 +75,7 @@ function SectionLinks() {
     </>
   );
 }
-function Signup({ children }) {
+function SignupLink({ children }) {
   return (
     <Link className="rw-cta" to="/register">
       {children}
@@ -98,7 +98,7 @@ export default function Home() {
             <MobileMenu><SectionLinks /><Link to="/login">Log in</Link><Link to="/register">Get started</Link></MobileMenu>
             <ThemeToggle />
             <Link to="/login">Log in</Link>
-            <Signup>Get started</Signup>
+            <SignupLink>Get started</SignupLink>
           </div>
         </nav>
       </header>
@@ -120,7 +120,7 @@ export default function Home() {
             entire job search into one organized workspace.
           </p>
           <div className="rw-hero-actions">
-            <Signup>Start tracking for free</Signup>
+            <SignupLink>Start tracking for free</SignupLink>
             <a href="#features">Explore features</a>
           </div>
           <DashboardPreview />
@@ -150,7 +150,7 @@ export default function Home() {
           </div>
         </section>
         <section className="rw-wrap" id="features" aria-label="Features">
-          {features.map(([type, title, description, cta]) => (
+          {LANDING_FEATURES.map(([type, title, description, cta]) => (
             <article className="rw-feature" key={type}>
               <div>
                 <small className="rw-label">{type}</small>
@@ -171,7 +171,7 @@ export default function Home() {
           <div className="rw-wrap rw-section">
             <h2>Three simple steps. One clear direction.</h2>
             <ol className="rw-steps">
-              {steps.map(([Icon, title, description], i) => (
+              {WORKFLOW_STEPS.map(([Icon, title, description], i) => (
                 <li key={title}>
                   <small>
                     <Icon size={18} /> Step 0{i + 1}
@@ -209,7 +209,7 @@ export default function Home() {
           <small className="rw-label">The next chapter is yours.</small>
           <h2>Your next opportunity starts with a step forward.</h2>
           <p>Stay organized. Stay focused. Keep moving with Roleward.</p>
-          <Signup>Get started for free</Signup>
+          <SignupLink>Get started for free</SignupLink>
         </section>
       </main>
       <footer className="rw-wrap rw-footer">

@@ -3,7 +3,7 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { preview } from "vite";
 
-const widths = [
+const VIEWPORT_WIDTHS = [
   320, 360, 375, 390, 414, 430, 640, 768, 820, 1024, 1280, 1366, 1440, 1536,
   1920, 2560, 3840,
 ];
@@ -54,14 +54,14 @@ test("public and workspace pages reflow across supported viewport sizes", async 
     hasTouch: true,
     reducedMotion: "reduce",
   });
-  let signedIn = false;
+  let isSignedIn = false;
   let state = "populated";
   let release;
   await page.route("**/api/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
     let data;
     if (path.endsWith("/auth/session")) {
-      if (!signedIn) return route.fulfill({ status: 401, json: {} });
+      if (!isSignedIn) return route.fulfill({ status: 401, json: {} });
       data = {
         accessToken: "sample",
         user: { name: "Tester", email: "long".repeat(45) + "@example.test" },
@@ -87,6 +87,23 @@ test("public and workspace pages reflow across supported viewport sizes", async 
     await route.fulfill({ json: { data } });
   });
   const url = "http://127.0.0.1:" + server.httpServer.address().port;
+  await page.goto(url);
+  await page.evaluate(() =>
+    document.defaultView.localStorage.setItem("shortlist-theme", "dark"),
+  );
+  await page.reload();
+  const themeToggle = page.getByRole("button", { name: "Dark mode" });
+  assert.equal(await themeToggle.getAttribute("aria-pressed"), "true");
+  await themeToggle.click();
+  assert.equal(
+    await page.evaluate(() =>
+      document.defaultView.localStorage.getItem("roleward-theme"),
+    ),
+    "light",
+  );
+  await page.reload();
+  assert.equal(await themeToggle.getAttribute("aria-pressed"), "false");
+
   for (const [path, selector] of [
     ["/", ".rw-dashboard"],
     ["/login", ".auth-submit"],
@@ -98,10 +115,10 @@ test("public and workspace pages reflow across supported viewport sizes", async 
     ["/applications/sample", ".details-grid"],
     ["/applications/sample/edit", ".form-grid"],
   ]) {
-    signedIn = path.startsWith("/applications") || path === "/dashboard";
+    isSignedIn = path.startsWith("/applications") || path === "/dashboard";
     await page.goto(url + path);
     await page.locator(selector).first().waitFor();
-    for (const width of widths) {
+    for (const width of VIEWPORT_WIDTHS) {
       await page.setViewportSize({
         width,
         height: width < 640 ? 740 : width < 1024 ? 390 : 900,

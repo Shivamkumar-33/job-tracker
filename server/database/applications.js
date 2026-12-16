@@ -1,8 +1,8 @@
 import { createHash } from "node:crypto";
-import { pool } from "../config/db.js";
-import { statuses } from "../../shared/applicationChoices.mjs";
+import { pool } from "./runtimeDatabase.js";
+import { APPLICATION_STATUSES } from "../../shared/applicationChoices.mjs";
 
-const fields = [
+const WRITABLE_APPLICATION_FIELDS = [
   "company",
   "role",
   "status",
@@ -14,14 +14,14 @@ const fields = [
   "priority",
 ];
 
-const columns = `
+const APPLICATION_SELECT_COLUMNS = `
   id, user_id, company, job_role AS role, status,
   applied_date, notes, job_url, source, location,
   priority, created_at, updated_at
 `;
 
 function applicationValues(input) {
-  return fields.map((field) => input[field] ?? null);
+  return WRITABLE_APPLICATION_FIELDS.map((field) => input[field] ?? null);
 }
 
 export async function listApplications(
@@ -66,7 +66,7 @@ export async function getApplicationStats(userId) {
   );
 
   const counts = Object.fromEntries(
-    statuses.map((status) => [status, 0]),
+    APPLICATION_STATUSES.map((status) => [status, 0]),
   );
 
   let total = 0;
@@ -83,7 +83,7 @@ export async function getApplication(userId, id, database = pool) {
   const {
     rows: [application],
   } = await database.query(
-    `SELECT ${columns}
+    `SELECT ${APPLICATION_SELECT_COLUMNS}
      FROM app_private.applications
      WHERE id = $1 AND user_id = $2`,
     [id, userId],
@@ -101,7 +101,7 @@ async function insertApplication(database, userId, values) {
       notes, job_url, source, location, priority
     )
     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-    RETURNING ${columns}`,
+    RETURNING ${APPLICATION_SELECT_COLUMNS}`,
     [userId, ...values],
   );
 
@@ -169,7 +169,7 @@ export async function createApplication(userId, input, requestKey) {
       }
 
       if (previous.request_hash !== requestHash) {
-        result = { conflict: true };
+        result = { hasConflict: true };
       } else {
         const application = previous.application_id
           ? await getApplication(userId, previous.application_id, client)
@@ -212,7 +212,7 @@ export async function updateApplication(userId, id, input) {
          priority = $9,
          updated_at = now()
      WHERE id = $10 AND user_id = $11
-     RETURNING ${columns}`,
+     RETURNING ${APPLICATION_SELECT_COLUMNS}`,
     [...applicationValues(input), id, userId],
   );
 

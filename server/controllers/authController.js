@@ -1,8 +1,8 @@
 import {
   bearerToken,
-  cookieName,
+  SESSION_COOKIE_NAME,
   sessionUser,
-  cookieOptions,
+  SESSION_COOKIE_OPTIONS,
   revokeSession,
   createSession,
   setSessionCookie,
@@ -27,16 +27,16 @@ export async function login(req, res) {
 }
 
 export async function restore(req, res) {
-  const token = req.cookies?.[cookieName];
+  const token = req.cookies?.[SESSION_COOKIE_NAME];
   const user = await sessionUser(token);
   return send(res, { user, accessToken: token });
 }
 
 export async function logout(req, res) {
-  const tokens = new Set([bearerToken(req), req.cookies?.[cookieName]]);
+  const tokens = new Set([bearerToken(req), req.cookies?.[SESSION_COOKIE_NAME]]);
   for (const token of tokens) await revokeSession(token);
 
-  res.clearCookie(cookieName, cookieOptions);
+  res.clearCookie(SESSION_COOKIE_NAME, SESSION_COOKIE_OPTIONS);
 
   return send(res, null);
 }

@@ -1,5 +1,5 @@
 import bcrypt from "bcrypt";
-import { pool } from "../config/db.js";
+import { pool } from "../database/runtimeDatabase.js";
 import { createSession } from "../middleware/auth.js";
 import { fail } from "../middleware/errors.js";
 
@@ -12,7 +12,7 @@ if (
   throw new Error("BCRYPT_ROUNDS must be an integer from 10 to 15.");
 }
 
-const dummyPasswordHash = await bcrypt.hash(
+const DUMMY_PASSWORD_HASH = await bcrypt.hash(
   "unused-account-password",
   PASSWORD_COST,
 );
@@ -77,10 +77,10 @@ export async function authenticateAccount({ email, password }) {
     [email],
   );
 
-  const passwordHash = user?.password_hash ?? dummyPasswordHash;
-  const passwordMatches = await bcrypt.compare(password, passwordHash);
+  const passwordHash = user?.password_hash ?? DUMMY_PASSWORD_HASH;
+  const isPasswordValid = await bcrypt.compare(password, passwordHash);
 
-  if (!user || !passwordMatches) {
+  if (!user || !isPasswordValid) {
     fail(401, "Incorrect email or password.");
   }
 

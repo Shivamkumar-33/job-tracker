@@ -2,7 +2,7 @@
 
 ## 1. Project Overview
 
-CareerPilot is a full-stack Job Tracker application that allows users to manage and track their job applications securely.
+Roleward is a full-stack Job Tracker application that allows users to manage and track their job applications securely.
 
 ### Technology Stack
 

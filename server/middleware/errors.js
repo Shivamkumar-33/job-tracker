@@ -31,7 +31,7 @@ export function errorHandler(error, req, res, next) {
   let message = error.message || "Request failed.";
 
   if (status >= 500) {
-    console.error("CareerPilot request failed:", {
+    console.error("Roleward request failed:", {
       status,
       code: error.code,
     });

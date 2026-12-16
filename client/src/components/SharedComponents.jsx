@@ -1,6 +1,6 @@
 import { ArrowUpRight, Plus } from "lucide-react";
 import { Link } from "react-router";
-import { dateLabel } from "../utils/data.js";
+import { formatApplicationDate } from "../utils/formatApplicationDate.js";
 
 export function Brand() {
   return (
@@ -21,10 +21,10 @@ export function ErrorMessage({ message }) {
   );
 }
 
-export function Resource({ resource, children }) {
-  const { loading, error, data, reload } = resource;
+export function ResourceState({ resource, children }) {
+  const { isLoading, error, data, reload } = resource;
 
-  if (loading) {
+  if (isLoading) {
     return (
       <p className="panel" role="status">
         Loading…
@@ -102,7 +102,7 @@ export function ApplicationList({ rows }) {
             <StatusBadge status={status} />
 
             <span className="muted app-date">
-              {dateLabel(applied_date)}
+              {formatApplicationDate(applied_date)}
             </span>
 
             <Link

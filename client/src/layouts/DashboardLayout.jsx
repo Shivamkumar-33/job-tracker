@@ -2,10 +2,10 @@ import MobileMenu from "../components/MobileMenu.jsx";
 import { useEffect, useState } from "react";
 import { LogOut, Moon, Sun } from "lucide-react";
 import { NavLink, Outlet } from "react-router";
-import { Brand, ErrorMessage } from "../components/ui.jsx";
+import { Brand, ErrorMessage } from "../components/SharedComponents.jsx";
 import { useAuth } from "../context/AuthContext.jsx";
+import { THEME_STORAGE_KEY } from "../utils/themeStorage.js";
 
-const THEME_KEY = "shortlist-theme";
 const THEME_QUERY = "(prefers-color-scheme: dark)";
 
 export function ThemeToggle() {
@@ -41,7 +41,7 @@ export function ThemeToggle() {
     setIsDark(nextTheme === "dark");
 
     try {
-      window.localStorage.setItem(THEME_KEY, nextTheme);
+      window.localStorage.setItem(THEME_STORAGE_KEY, nextTheme);
     } catch {
       // Theme remains active when storage is unavailable.
     }
@@ -113,7 +113,7 @@ export function Header() {
   const { user, logout } = useAuth();
 
   return (
-    <header className="topbar">
+    <header className="dashboard-header">
       <div className="header-inner">
         <Brand />
 

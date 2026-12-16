@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState } from "react";
-import { api, setAccessToken } from "../services/api.js";
+import { requestApi, setAccessToken } from "../services/apiClient.js";
 
 const AuthContext = createContext(null);
 
@@ -21,7 +21,7 @@ export function AuthProvider({ children }) {
 
     async function checkSession() {
       try {
-        const session = await api("/auth/session", { method: "POST", signal });
+        const session = await requestApi("/auth/session", { method: "POST", signal });
 
         if (!signal.aborted) {
           setAccessToken(session.accessToken);
@@ -38,18 +38,18 @@ export function AuthProvider({ children }) {
       }
     }
 
-    window.addEventListener("careerpilot:expired", handleSessionExpired);
+    window.addEventListener("roleward:session-expired", handleSessionExpired);
 
     checkSession();
 
     return () => {
       controller.abort();
-      window.removeEventListener("careerpilot:expired", handleSessionExpired);
+      window.removeEventListener("roleward:session-expired", handleSessionExpired);
     };
   }, [attempt]);
 
   async function authenticate(mode, data) {
-    const session = await api(`/auth/${mode}`, {
+    const session = await requestApi(`/auth/${mode}`, {
       method: "POST",
       data,
     });
@@ -60,7 +60,7 @@ export function AuthProvider({ children }) {
   }
 
   async function logout() {
-    await api("/auth/logout", { method: "POST" });
+    await requestApi("/auth/logout", { method: "POST" });
     setAccessToken(null);
 
     setError("");

@@ -1,4 +1,4 @@
-import { createDatabasePool } from "../config/database.js";
+import { createDatabasePool } from "./createDatabasePool.js";
 import { migrate } from "./migrate.js";
 
 let pool;

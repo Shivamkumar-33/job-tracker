@@ -1,6 +1,6 @@
 import { Navigate, Outlet, useLocation } from "react-router";
 import { useAuth } from "../context/AuthContext.jsx";
-import { ErrorMessage } from "./ui.jsx";
+import { ErrorMessage } from "./SharedComponents.jsx";
 
 export default function ProtectedRoute() {
   const { user, error, retry } = useAuth();

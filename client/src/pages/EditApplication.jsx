@@ -1,8 +1,8 @@
 import { useNavigate, useParams } from "react-router";
 import ApplicationForm from "../components/ApplicationForm.jsx";
-import { PageHeading, Resource } from "../components/ui.jsx";
+import { PageHeading, ResourceState } from "../components/SharedComponents.jsx";
 import { useResource } from "../hooks/useResource.js";
-import { api } from "../services/api.js";
+import { requestApi } from "../services/apiClient.js";
 
 export default function EditApplication() {
   const { id } = useParams();
@@ -12,7 +12,7 @@ export default function EditApplication() {
   const resource = useResource(applicationPath);
 
   async function handleSave(data) {
-    await api(applicationPath, {
+    await requestApi(applicationPath, {
       method: "PUT",
       data,
     });
@@ -24,7 +24,7 @@ export default function EditApplication() {
     <>
       <PageHeading title="Edit application" />
 
-      <Resource resource={resource}>
+      <ResourceState resource={resource}>
         {(row) => (
           <ApplicationForm
             key={id}
@@ -32,7 +32,7 @@ export default function EditApplication() {
             onSave={handleSave}
           />
         )}
-      </Resource>
+      </ResourceState>
     </>
   );
 }

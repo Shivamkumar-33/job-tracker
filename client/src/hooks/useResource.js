@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { api } from "../services/api.js";
+import { requestApi } from "../services/apiClient.js";
 
 export function useResource(path) {
   const [state, setState] = useState(null);
@@ -11,7 +11,7 @@ export function useResource(path) {
 
     async function fetchResource() {
       try {
-        const data = await api(path, { signal });
+        const data = await requestApi(path, { signal });
 
         if (signal.aborted) return;
 
@@ -42,7 +42,7 @@ export function useResource(path) {
 
   return {
     data: isCurrent ? state.data : null,
-    loading: !isCurrent,
+    isLoading: !isCurrent,
     error: isCurrent ? state.error : "",
     reload,
   };

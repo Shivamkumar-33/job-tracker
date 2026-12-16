@@ -1,4 +1,4 @@
-export const statuses = [
+export const APPLICATION_STATUSES = [
   "Saved",
   "Applied",
   "Interview",
@@ -6,7 +6,7 @@ export const statuses = [
   "Rejected",
 ];
 
-export const sources = [
+export const APPLICATION_SOURCES = [
   "LinkedIn",
   "Naukri",
   "Indeed",
@@ -15,7 +15,7 @@ export const sources = [
   "Other",
 ];
 
-export const priorities = [
+export const APPLICATION_PRIORITIES = [
   "Low",
   "Medium",
   "High",

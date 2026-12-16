@@ -5,7 +5,7 @@ import cors from "cors";
 import helmet from "helmet";
 import cookieParser from "cookie-parser";
 
-import { pool } from "./config/db.js";
+import { pool } from "./database/runtimeDatabase.js";
 import { requireUser } from "./middleware/auth.js";
 import { errorHandler, fail, send } from "./middleware/errors.js";
 import authRoutes from "./routes/authRoutes.js";
@@ -21,7 +21,7 @@ const allowedOrigins = new Set(
 );
 
 const trustProxy = Number(process.env.TRUST_PROXY ?? 0);
-const safeMethods = new Set(["GET", "HEAD", "OPTIONS"]);
+const SAFE_HTTP_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 
 if (!allowedOrigins.size) {
   throw new Error("Set FRONTEND_ORIGIN to the allowed application origin.");
@@ -68,7 +68,7 @@ app.use(
 
 // CSRF protection for state-changing requests
 app.use("/api", (req, res, next) => {
-  const isSafeMethod = safeMethods.has(req.method);
+  const isSafeMethod = SAFE_HTTP_METHODS.has(req.method);
   const isAllowedOrigin = allowedOrigins.has(req.get("Origin"));
   const hasCsrfHeader = req.get("X-CSRF-Protection") === "1";
 
@@ -102,19 +102,19 @@ app.use("/api", () => {
 });
 
 // Serve the production frontend
-const distPath = fileURLToPath(
+const CLIENT_DIST_PATH = fileURLToPath(
   new URL("../client/dist/", import.meta.url),
 );
 
-const indexPath = fileURLToPath(
+const CLIENT_INDEX_PATH = fileURLToPath(
   new URL("../client/dist/index.html", import.meta.url),
 );
 
-if (existsSync(indexPath)) {
-  app.use(express.static(distPath));
+if (existsSync(CLIENT_INDEX_PATH)) {
+  app.use(express.static(CLIENT_DIST_PATH));
 
   app.get("/{*path}", (req, res) => {
-    res.sendFile(indexPath);
+    res.sendFile(CLIENT_INDEX_PATH);
   });
 }
 

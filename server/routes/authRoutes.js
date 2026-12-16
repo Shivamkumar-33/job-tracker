@@ -12,14 +12,14 @@ const loginLimit = authLimit("login");
 router.post(
   "/register",
   signupLimit,
-  validate("body", schema.registration),
+  validate("body", schema.REGISTRATION_SCHEMA),
   controller.register,
 );
 
 router.post(
   "/login",
   loginLimit,
-  validate("body", schema.credentials),
+  validate("body", schema.CREDENTIALS_SCHEMA),
   controller.login,
 );
 

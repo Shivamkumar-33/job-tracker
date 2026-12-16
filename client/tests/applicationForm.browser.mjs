@@ -31,7 +31,7 @@ test("login restores the requested URL and a failed save retains the draft for r
 
   const destination = `http://127.0.0.1:${port}/applications/new?source=dashboard#form`;
 
-  let failLogin = true;
+  let isLoginFailureEnabled = true;
   let releaseLogin;
   const loginGate = new Promise((resolve) => {
     releaseLogin = resolve;
@@ -51,8 +51,8 @@ test("login restores the requested URL and a failed save retains the draft for r
         });
 
       case "/api/auth/login":
-        if (failLogin) {
-          failLogin = false;
+        if (isLoginFailureEnabled) {
+          isLoginFailureEnabled = false;
           await loginGate;
           return route.fulfill({
             status: 401,

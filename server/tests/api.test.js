@@ -6,8 +6,9 @@ import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import pg from "pg";
-import { createDatabasePool } from "../config/database.js";
+import { createDatabasePool } from "../database/createDatabasePool.js";
 import { migrate } from "../database/migrate.js";
+import { createTestDatabaseServer } from "./testDatabase.js";
 
 const run = promisify(execFile);
 
@@ -43,65 +44,16 @@ test("production database configuration requires verified TLS", async (t) => {
   );
 });
 
-test("CareerPilot account isolation, CRUD, filters, and status counts", async (t) => {
-  assert.ok(
-    process.env.TEST_DATABASE_URL,
-    "Set TEST_DATABASE_URL to a separate PostgreSQL database.",
-  );
-  const testUrl = new URL(process.env.TEST_DATABASE_URL);
-  assert.ok(
-    ["localhost", "127.0.0.1", "[::1]"].includes(testUrl.hostname) &&
-      /test/i.test(testUrl.pathname),
-    "Use a dedicated local test server and a test database.",
-  );
-  if (process.env.DATABASE_URL) {
-    const mainUrl = new URL(process.env.DATABASE_URL);
-    assert.notEqual(
-      testUrl.host + testUrl.pathname,
-      mainUrl.host + mainUrl.pathname,
-      "Use a separate test database.",
-    );
-  }
-  const admin = new pg.Pool({ connectionString: testUrl.toString() });
-  const databases = [];
-  let createdRole = false;
+test("Roleward account isolation, CRUD, filters, and status counts", async (t) => {
   let pool;
   let server;
   t.after(async () => {
-    try {
-      if (server) await new Promise((done) => server.close(done));
-      await pool?.end();
-      for (const database of databases) {
-        await admin.query(`DROP DATABASE ${database} WITH (FORCE)`);
-      }
-      if (createdRole) await admin.query("DROP ROLE shortlist_runtime");
-    } finally {
-      await admin.end();
-    }
+    if (server) await new Promise((done) => server.close(done));
+    await pool?.end();
   });
-  await admin.query(
-    await readFile(
-      new URL("../database/runtime-role.sql", import.meta.url),
-      "utf8",
-    ),
-  );
-  createdRole = true;
-  const runtimePassword = randomBytes(32).toString("hex");
-  // PostgreSQL utility statements do not accept parameters. This value is hex.
-  await admin.query(
-    `ALTER ROLE shortlist_runtime PASSWORD '${runtimePassword}'`,
-  );
+  const { createDatabase, runtimeUrl } = await createTestDatabaseServer(t);
 
-  async function createTestDatabase() {
-    const name = `shortlist_test_${randomBytes(8).toString("hex")}`;
-    await admin.query(`CREATE DATABASE ${name}`);
-    databases.push(name);
-    const url = new URL(testUrl);
-    url.pathname = name;
-    return url;
-  }
-
-  const freshUrl = await createTestDatabase();
+  const freshUrl = await createDatabase();
   await t.test(
     "fresh migrations are atomic, repeatable and serialized",
     async () => {
@@ -149,9 +101,9 @@ test("CareerPilot account isolation, CRUD, filters, and status counts", async (t
     },
   );
 
-  const upgradeUrl = await createTestDatabase();
+  const upgradeUrl = await createDatabase();
   const legacy = new pg.Pool({ connectionString: upgradeUrl.href });
-  const legacyPassword = "previous-shortlist-user-password";
+  const legacyPassword = "legacy-roleward-test-password";
   await t.test(
     "legacy upgrade preserves accounts, metadata and ownership",
     async () => {
@@ -219,16 +171,14 @@ test("CareerPilot account isolation, CRUD, filters, and status counts", async (t
     },
   );
 
-  testUrl.pathname = upgradeUrl.pathname;
-  testUrl.username = "shortlist_runtime";
-  testUrl.password = runtimePassword;
-  testUrl.search = "";
-  process.env.DATABASE_URL = testUrl.toString();
+  process.env.DATABASE_URL = runtimeUrl(upgradeUrl);
   delete process.env.SUPABASE_CA_CERT;
   process.env.JWT_SECRET = randomBytes(32).toString("hex");
   process.env.FRONTEND_ORIGIN = "http://localhost:5173";
   process.env.NODE_ENV = "test";
-  const runtime = await import("../config/db.js");
+  process.env.TRUST_PROXY = "0";
+  process.env.BCRYPT_ROUNDS = "10";
+  const runtime = await import("../database/runtimeDatabase.js");
   pool = runtime.pool;
   await runtime.verifyRuntimeDatabase();
   await assert.rejects(pool.query("SELECT * FROM app_private.auth_sessions"), {
@@ -304,7 +254,7 @@ test("CareerPilot account isolation, CRUD, filters, and status counts", async (t
   assert.equal(upgraded.data.items[0].role, "Developer");
   assert.equal(upgraded.data.items[0].user_id, legacyLogin.data.id);
   await call(400, "/applications/1", "GET", undefined, legacyCookie);
-  const password = "careerpilot-test-password";
+  const password = "roleward-test-password";
   const account = {
     firstName: " Alice ",
     lastName: " Rivera ",
@@ -385,16 +335,20 @@ test("CareerPilot account isolation, CRUD, filters, and status counts", async (t
   await call(401, "/auth/me", "GET", undefined, "", {
     Authorization: "Bearer invalid",
   });
-  const jwt = (await import("jsonwebtoken")).default;
-  const expired = jwt.sign({}, process.env.JWT_SECRET, {
-    subject: publicUser.id,
-    issuer: "careerpilot",
-    audience: "careerpilot-api",
-    expiresIn: -1,
-  });
-  await call(401, "/auth/me", "GET", undefined, "", {
-    Authorization: "Bearer " + expired,
-  });
+  await t.test(
+    "a previously valid JWT expires for both Bearer and cookie access",
+    async (t) => {
+      const jwt = (await import("jsonwebtoken")).default;
+      const { iat, exp } = jwt.decode(accessTokens.get(alice));
+      assert.equal(exp - iat, 900);
+      await call(200, "/auth/me", "GET", undefined, alice);
+      t.mock.timers.enable({ apis: ["Date"], now: exp * 1000 - 1000 });
+      await call(200, "/auth/me", "GET", undefined, alice);
+      t.mock.timers.tick(1000);
+      await call(401, "/auth/me", "GET", undefined, alice);
+      await call(401, "/auth/session", "POST", undefined, alice);
+    },
+  );
   const bob = (
     await call(201, "/auth/register", "POST", {
       password,
@@ -585,19 +539,30 @@ test("CareerPilot account isolation, CRUD, filters, and status counts", async (t
       await post(410);
     },
   );
-  assert.match(
-    (await call(200, "/auth/logout", "POST", undefined, alice)).cookie,
-    /careerpilot_session=;/,
+  await t.test(
+    "logout revokes both credentials and preserves other sessions",
+    async () => {
+      assert.match(
+        (await call(200, "/auth/logout", "POST", undefined, alice)).cookie,
+        /careerpilot_session=;/,
+      );
+      await call(401, "/auth/me", "GET", undefined, alice);
+      await call(401, "/auth/session", "POST", undefined, alice);
+      await call(
+        200,
+        "/auth/me",
+        "GET",
+        undefined,
+        registered.cookie.split(";")[0],
+      );
+    },
   );
-  await call(401, "/auth/me", "GET", undefined, alice);
-  await call(
-    200,
-    "/auth/me",
-    "GET",
-    undefined,
-    registered.cookie.split(";")[0],
-  );
-  // Two incorrect passwords above count. Successful logins release their slots.
-  for (let i = 0; i < 18; i++) await call(400, "/auth/login", "POST", {});
-  await call(429, "/auth/login", "POST", {});
+  await t.test("the login rate limit rejects attempt 21", async (t) => {
+    // Start in the next rate limit window so previous requests cannot affect this count.
+    const windowMs = 15 * 60 * 1000;
+    const nextWindow = (Math.floor(Date.now() / windowMs) + 1) * windowMs;
+    t.mock.timers.enable({ apis: ["Date"], now: nextWindow });
+    for (let i = 0; i < 20; i++) await call(400, "/auth/login", "POST", {});
+    await call(429, "/auth/login", "POST", {});
+  });
 });

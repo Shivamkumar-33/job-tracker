@@ -1,11 +1,11 @@
 {
-  "name": "@careerpilot/server",
+  "name": "@roleward/server",
   "private": true,
   "type": "module",
   "scripts": {
     "start": "node --env-file-if-exists=.env server.js",
     "db:setup": "node --env-file-if-exists=.env database/setup.js",
-    "test": "node --env-file-if-exists=.env --test tests/*.test.js"
+    "test": "node --test tests/*.test.js"
   },
   "dependencies": {
     "bcrypt": "^6.0.0",

@@ -1,5 +1,5 @@
 import pg from "pg";
-import { createDatabasePool } from "./database.js";
+import { createDatabasePool } from "./createDatabasePool.js";
 
 // Preserve PostgreSQL DATE values without timezone conversion.
 pg.types.setTypeParser(pg.types.builtins.DATE, (value) => value);

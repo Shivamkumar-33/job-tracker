@@ -1,7 +1,7 @@
 import "./account.css";
 import { useState } from "react";
 import { Link, Navigate, useLocation } from "react-router";
-import { ErrorMessage } from "../components/ui.jsx";
+import { ErrorMessage } from "../components/SharedComponents.jsx";
 import { useAuth } from "../context/AuthContext.jsx";
 import { useFormFields } from "../hooks/useFormFields.js";
 const INITIAL_FIELDS = {
@@ -16,16 +16,16 @@ function getRedirectPath(from) {
     : "/dashboard";
 }
 
-export default function Account({ register = false }) {
+export default function Account({ isRegistering = false }) {
   const { user, authenticate, error: sessionError, retry } = useAuth();
   const location = useLocation();
   const { form, bind } = useFormFields(
-    register
+    isRegistering
       ? { ...INITIAL_FIELDS, firstName: "", lastName: "" }
       : INITIAL_FIELDS,
   );
 
-  const [showPassword, setShowPassword] = useState(false);
+  const [isPasswordVisible, setIsPasswordVisible] = useState(false);
   const [error, setError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   async function handleSubmit(event) {
@@ -38,7 +38,7 @@ export default function Account({ register = false }) {
     setIsSubmitting(true);
 
     try {
-      await authenticate(register ? "register" : "login", form);
+      await authenticate(isRegistering ? "register" : "login", form);
     } catch (err) {
       setError(err?.message || "Authentication failed. Please try again.");
     } finally {
@@ -53,7 +53,7 @@ export default function Account({ register = false }) {
   return (
     <main className="auth-page">
       <aside className="auth-showcase" aria-label="Roleward">
-        <img src="/career-portal.webp" alt="" width="1200" height="900" />
+        <img src="/account-preview-dark.webp" alt="" width="1200" height="900" />
         <div className="auth-showcase-copy">
           <p className="auth-showcase-title">Your next move starts here.</p>
           <p>Track applications. Manage opportunities. Move forward.</p>
@@ -61,15 +61,15 @@ export default function Account({ register = false }) {
       </aside>
       <form className="auth-form" onSubmit={handleSubmit}>
         <header className="auth-intro">
-          <h1>{register ? "Create your account" : "Welcome back"}</h1>
+          <h1>{isRegistering ? "Create your account" : "Welcome back"}</h1>
           <p>
-            {register
+            {isRegistering
               ? "Create an account to track your job applications."
               : "Log in to manage your job applications."}
           </p>
         </header>
 
-        {register && (
+        {isRegistering && (
           <div className="auth-names">
             <label>
               First name
@@ -109,25 +109,25 @@ export default function Account({ register = false }) {
           <label>
             Password
             <input
-              type={showPassword ? "text" : "password"}
+              type={isPasswordVisible ? "text" : "password"}
               placeholder={"\u2022".repeat(8)}
               required
-              aria-describedby={register ? "password-help" : undefined}
+              aria-describedby={isRegistering ? "password-help" : undefined}
               minLength={8}
-              autoComplete={register ? "new-password" : "current-password"}
+              autoComplete={isRegistering ? "new-password" : "current-password"}
               {...bind("password")}
             />
           </label>
           <button
             className="auth-password-toggle"
-            aria-label={showPassword ? "Hide password" : "Show password"}
+            aria-label={isPasswordVisible ? "Hide password" : "Show password"}
             type="button"
-            onClick={() => setShowPassword((visible) => !visible)}
+            onClick={() => setIsPasswordVisible((isVisible) => !isVisible)}
           >
-            {showPassword ? "Hide" : "Show"}
+            {isPasswordVisible ? "Hide" : "Show"}
           </button>
         </div>
-        {register && (
+        {isRegistering && (
           <p id="password-help">
             Use at least 8 characters and at most 72 bytes.
           </p>
@@ -145,12 +145,12 @@ export default function Account({ register = false }) {
           className="primary auth-submit"
           disabled={isSubmitting || user === undefined}
         >
-          {isSubmitting ? "Please wait…" : register ? "Sign up" : "Log in"}
+          {isSubmitting ? "Please wait…" : isRegistering ? "Sign up" : "Log in"}
           {!isSubmitting && <span aria-hidden="true">&rarr;</span>}
         </button>
 
-        <Link to={register ? "/login" : "/register"} state={location.state}>
-          {register
+        <Link to={isRegistering ? "/login" : "/register"} state={location.state}>
+          {isRegistering
             ? "Already have an account? Log in"
             : "New to Roleward? Create an account"}
         </Link>

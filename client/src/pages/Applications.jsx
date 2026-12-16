@@ -5,12 +5,12 @@ import {
   AddApplicationLink,
   ApplicationList,
   PageHeading,
-  Resource,
-} from "../components/ui.jsx";
+  ResourceState,
+} from "../components/SharedComponents.jsx";
 import { useResource } from "../hooks/useResource.js";
-import { statuses } from "../utils/data.js";
+import { APPLICATION_STATUSES } from "../../../shared/applicationChoices.mjs";
 
-const STATUS_FILTERS = ["", ...statuses.slice(1), statuses[0]];
+const STATUS_FILTERS = ["", ...APPLICATION_STATUSES.slice(1), APPLICATION_STATUSES[0]];
 const FILTER_KEYS = ["search", "status", "sort", "page"];
 
 export default function Applications() {
@@ -58,7 +58,7 @@ export default function Applications() {
       />
 
       <section className="panel" aria-label="Applications">
-        <Resource resource={summary}>
+        <ResourceState resource={summary}>
           {(stats) => (
             <div
               className="status-filters"
@@ -81,7 +81,7 @@ export default function Applications() {
               ))}
             </div>
           )}
-        </Resource>
+        </ResourceState>
 
         <div className="filters">
           <label>
@@ -118,7 +118,7 @@ export default function Applications() {
           </button>
         </div>
 
-        <Resource resource={resource}>
+        <ResourceState resource={resource}>
           {({ items, hasNext, page }) => (
             <>
               {items.length > 0 ? (
@@ -154,7 +154,7 @@ export default function Applications() {
               )}
             </>
           )}
-        </Resource>
+        </ResourceState>
       </section>
     </>
   );

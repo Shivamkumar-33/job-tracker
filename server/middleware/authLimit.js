@@ -1,6 +1,6 @@
 import { createHmac } from "node:crypto";
 import { rateLimit, ipKeyGenerator } from "express-rate-limit";
-import { pool } from "../config/db.js";
+import { pool } from "../database/runtimeDatabase.js";
 import { fail } from "./errors.js";
 
 const WINDOW_MS = 15 * 60 * 1000;

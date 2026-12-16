@@ -1,7 +1,7 @@
 import jwt from "jsonwebtoken";
 import { createHash, randomUUID } from "node:crypto";
 import { z } from "zod";
-import { pool } from "../config/db.js";
+import { pool } from "../database/runtimeDatabase.js";
 import { fail } from "./errors.js";
 
 const secret = process.env.JWT_SECRET;
@@ -12,16 +12,17 @@ if (!secret || secret.length < 32 || secret.startsWith("replace-with")) {
   throw new Error("Set JWT_SECRET to at least 32 random characters.");
 }
 
-export const cookieName = "careerpilot_session";
+// Keep the cookie name and JWT claims compatible with existing sessions.
+export const SESSION_COOKIE_NAME = "careerpilot_session";
 
-export const cookieOptions = {
+export const SESSION_COOKIE_OPTIONS = {
   httpOnly: true,
   secure: process.env.NODE_ENV === "production",
   sameSite: "lax",
   path: "/",
 };
 
-const claims = { issuer: "careerpilot", audience: "careerpilot-api" };
+const SESSION_TOKEN_CLAIMS = { issuer: "careerpilot", audience: "careerpilot-api" };
 
 function hashToken(token) {
   return createHash("sha256").update(token).digest();
@@ -31,7 +32,7 @@ export async function createSession(userId, database = pool) {
   const sessionId = randomUUID();
 
   const token = jwt.sign({}, secret, {
-    ...claims,
+    ...SESSION_TOKEN_CLAIMS,
     jwtid: sessionId,
     subject: String(userId),
     algorithm: "HS256",
@@ -58,8 +59,8 @@ export async function createSession(userId, database = pool) {
 }
 
 export function setSessionCookie(res, token) {
-  res.cookie(cookieName, token, {
-    ...cookieOptions,
+  res.cookie(SESSION_COOKIE_NAME, token, {
+    ...SESSION_COOKIE_OPTIONS,
     maxAge: SESSION_DURATION,
   });
 }
@@ -83,7 +84,7 @@ export async function sessionUser(token) {
 
   try {
     payload = jwt.verify(token, secret, {
-      ...claims,
+      ...SESSION_TOKEN_CLAIMS,
       algorithms: ["HS256"],
     });
   } catch {

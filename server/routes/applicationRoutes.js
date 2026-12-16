@@ -5,16 +5,16 @@ import * as schema from "../validators/schemas.js";
 
 const router = Router();
 
-const validateId = validate("params", schema.idParams);
-const validateApplication = validate("body", schema.application);
+const validateId = validate("params", schema.APPLICATION_ID_PARAMS_SCHEMA);
+const validateApplication = validate("body", schema.APPLICATION_BODY_SCHEMA);
 
-router.get("/", validate("query", schema.listQuery), controller.list);
-router.get("/stats", controller.stats);
+router.get("/", validate("query", schema.APPLICATION_LIST_QUERY_SCHEMA), controller.listApplicationRecords);
+router.get("/stats", controller.getApplicationSummary);
 
-router.post("/", validateApplication, controller.create);
+router.post("/", validateApplication, controller.createApplicationRecord);
 
-router.get("/:id", validateId, controller.get);
-router.put("/:id", validateId, validateApplication, controller.update);
-router.delete("/:id", validateId, controller.remove);
+router.get("/:id", validateId, controller.getApplicationRecord);
+router.put("/:id", validateId, validateApplication, controller.updateApplicationRecord);
+router.delete("/:id", validateId, controller.deleteApplicationRecord);
 
 export default router;

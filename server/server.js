@@ -1,5 +1,7 @@
+import { clearTimeout, setTimeout } from "node:timers";
+
 import { app } from "./app.js";
-import { pool, verifyRuntimeDatabase } from "./config/db.js";
+import { pool, verifyRuntimeDatabase } from "./database/runtimeDatabase.js";
 
 const port = Number(process.env.PORT || 3000);
 const isProduction = process.env.NODE_ENV === "production";
@@ -12,7 +14,7 @@ if (!Number.isInteger(port) || port < 1 || port > 65535) {
 await verifyRuntimeDatabase();
 
 const server = app.listen(port, host, () => {
-  console.log(`CareerPilot listening on port ${port}`);
+  console.log(`Roleward listening on port ${port}`);
 });
 
 let isShuttingDown = false;

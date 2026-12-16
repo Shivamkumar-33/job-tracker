@@ -17,6 +17,18 @@ export default [
     },
   },
   {
+    files: ["client/tests/**/*.mjs"],
+    rules: js.configs.recommended.rules,
+    languageOptions: {
+      globals: {
+        document: "readonly",
+        getComputedStyle: "readonly",
+        process: "readonly",
+        URL: "readonly",
+      },
+    },
+  },
+  {
     files: ["client/src/**/*.{js,jsx}"],
     rules: { ...js.configs.recommended.rules, "no-unused-vars": "off" },
     languageOptions: {
