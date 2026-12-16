@@ -362,6 +362,62 @@ p,
 .application-list {
   margin-top: 8px;
 }
+.view-toggle {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.view-toggle [aria-pressed="true"] {
+  background: var(--soft);
+  border-color: var(--accent);
+  color: var(--selected-text);
+}
+.application-board {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  gap: 10px;
+  margin-block: 16px;
+}
+.board-column, .board-card, .date-dialog {
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow-wrap: anywhere;
+}
+.board-column {
+  background: var(--subtle);
+  min-width: 0;
+}
+.board-column[data-target] {
+  border-color: var(--accent);
+  background: var(--soft);
+}
+.board-column h2 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  font-size: .875rem;
+}
+.board-card {
+  display: grid;
+  gap: 6px;
+  margin-top: 10px;
+  background: var(--surface);
+}
+.board-card[draggable="true"] { cursor: grab; }
+.board-card p, .column-empty, .move-message { font-size: .875rem; }
+.column-empty, .move-message:not(:empty) { margin-top: 10px; color: var(--muted); }
+.application-status { width: auto; max-width: 100%; justify-self: start; }
+.date-dialog {
+  margin: auto;
+  width: min(24rem, 92vw);
+  padding: 20px;
+  background: var(--surface);
+  color: var(--text);
+}
+.date-dialog form { display: grid; gap: 16px; }
+.date-dialog::backdrop { background: rgb(0 0 0 / .45); }
 .application-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 44px;

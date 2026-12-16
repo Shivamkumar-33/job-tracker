@@ -492,6 +492,19 @@ test("Roleward account isolation, CRUD, filters, and status counts", async (t) =
     )
   ).data;
   const item = `/applications/${main.id}`;
+  await t.test("status updates enforce ownership and preserve application details", async () => {
+    const path = `/applications/${saved.id}/status`;
+    const change = { status: "Applied", applied_date: date(-3) };
+    await call(401, path, "PATCH", change);
+    await call(404, path, "PATCH", change, bob);
+    await call(400, path, "PATCH", { status: "Interview" }, alice);
+    await call(400, path, "PATCH", { ...change, notes: "replacement" }, alice);
+    const updated = (await call(200, path, "PATCH", change, alice)).data;
+    assert.deepEqual(updated, { ...saved, ...change, updated_at: updated.updated_at });
+    const moved = (await call(200, path, "PATCH", { status: "Saved" }, alice)).data;
+    assert.equal(moved.applied_date, change.applied_date);
+    Object.assign(saved, moved);
+  });
   await t.test(
     "an invalid status change preserves the saved application",
     async () => {

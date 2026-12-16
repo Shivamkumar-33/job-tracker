@@ -1,6 +1,7 @@
 import { ArrowUpRight, Plus } from "lucide-react";
 import { Link } from "react-router";
 import { formatApplicationDate } from "../utils/formatApplicationDate.js";
+import { APPLICATION_STATUSES } from "../../../shared/applicationChoices.mjs";
 
 export function Brand() {
   return (
@@ -75,7 +76,23 @@ export function StatusBadge({ status }) {
   );
 }
 
-export function ApplicationList({ rows }) {
+export function ApplicationStatusSelect({ application, onMove, disabled }) {
+  return (
+    <select
+      className="application-status"
+      aria-label={`Status for ${application.role} at ${application.company}`}
+      value={application.status}
+      disabled={disabled}
+      onChange={(event) => onMove(application, event.target.value)}
+    >
+      {APPLICATION_STATUSES.map((status) => (
+        <option key={status} value={status}>{status === "Offered" ? "Offer" : status}</option>
+      ))}
+    </select>
+  );
+}
+
+export function ApplicationList({ rows, onMove, disabled }) {
   return (
     <div className="application-list">
       <div
@@ -87,7 +104,8 @@ export function ApplicationList({ rows }) {
         <span>Applied</span>
       </div>
 
-      {rows.map(({ id, company, role, status, applied_date }) => {
+      {rows.map((application) => {
+        const { id, company, role, status, applied_date } = application;
         const applicationPath = `/applications/${id}`;
 
         return (
@@ -99,7 +117,9 @@ export function ApplicationList({ rows }) {
               <p>{role}</p>
             </div>
 
-            <StatusBadge status={status} />
+            {onMove ? (
+              <ApplicationStatusSelect application={application} onMove={onMove} disabled={disabled} />
+            ) : <StatusBadge status={status} />}
 
             <span className="muted app-date">
               {formatApplicationDate(applied_date)}

@@ -15,6 +15,7 @@ router.post("/", validateApplication, controller.createApplicationRecord);
 
 router.get("/:id", validateId, controller.getApplicationRecord);
 router.put("/:id", validateId, validateApplication, controller.updateApplicationRecord);
+router.patch("/:id/status", validateId, validate("body", schema.APPLICATION_STATUS_SCHEMA), controller.changeApplicationStatus);
 router.delete("/:id", validateId, controller.deleteApplicationRecord);
 
 export default router;

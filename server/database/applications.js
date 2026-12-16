@@ -219,6 +219,17 @@ export async function updateApplication(userId, id, input) {
   return application;
 }
 
+export async function updateApplicationStatus(userId, id, { status, applied_date }) {
+  const { rows } = await pool.query(
+    `UPDATE app_private.applications
+     SET status = $3, applied_date = COALESCE(applied_date, $4::date), updated_at = now()
+     WHERE id = $1 AND user_id = $2
+     RETURNING ${APPLICATION_SELECT_COLUMNS}`,
+    [id, userId, status, applied_date ?? null],
+  );
+  return rows[0];
+}
+
 export async function deleteApplication(userId, id) {
   const {
     rows: [application],

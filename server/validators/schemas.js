@@ -37,6 +37,10 @@ const password = z
   );
 
 export const APPLICATION_ID_PARAMS_SCHEMA = z.object({ id });
+export const APPLICATION_STATUS_SCHEMA = z.strictObject({
+  status,
+  applied_date: z.iso.date().optional(),
+});
 
 export const CREDENTIALS_SCHEMA = z.strictObject({
   email,
