@@ -42,10 +42,20 @@ export function useResource(path) {
     setRevision((previous) => previous + 1);
   }
 
+  function updateData(update) {
+    setState((previous) => {
+      if (!previous || previous.path !== path || previous.revision !== revision || previous.error) {
+        return previous;
+      }
+      return { ...previous, data: update(previous.data) };
+    });
+  }
+
   return {
     data: isCurrent ? state.data : null,
     isLoading: !isCurrent,
     error: isCurrent ? state.error : "",
     reload,
+    updateData,
   };
 }

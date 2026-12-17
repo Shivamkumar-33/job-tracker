@@ -114,17 +114,25 @@ export function Header() {
 
   return (
     <header className="dashboard-header">
+      {user && <a className="workspace-skip" href="#workspace-content">Skip to workspace</a>}
       <div className="header-inner">
         <Brand />
 
         {user && (
           <nav className="workspace-nav" aria-label="Workspace">
             <NavLink to="/dashboard">Dashboard</NavLink>
+            <NavLink to="/applications" end>Applications</NavLink>
           </nav>
         )}
 
         <div className="header-actions">
-          {user && <MobileMenu><NavLink to="/dashboard">Dashboard</NavLink><NavLink to="/applications/new">Add application</NavLink></MobileMenu>}
+          {user && (
+            <MobileMenu>
+              <NavLink to="/dashboard">Dashboard</NavLink>
+              <NavLink to="/applications" end>Applications</NavLink>
+              <NavLink to="/applications/new">Add application</NavLink>
+            </MobileMenu>
+          )}
           <ThemeToggle />
 
           {user && <ProfileMenu user={user} logout={logout} />}
@@ -136,7 +144,7 @@ export function Header() {
 
 export default function DashboardLayout() {
   return (
-    <main className="content">
+    <main className="content" tabIndex={-1} id="workspace-content">
       <Outlet />
     </main>
   );

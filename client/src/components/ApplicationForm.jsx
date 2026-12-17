@@ -1,7 +1,13 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { useFormFields } from "../hooks/useFormFields.js";
-import { APPLICATION_PRIORITIES, APPLICATION_SOURCES, APPLICATION_STATUSES } from "../../../shared/applicationChoices.mjs";
+import {
+  APPLICATION_JOB_TYPES,
+  APPLICATION_PRIORITIES,
+  APPLICATION_SOURCES,
+  APPLICATION_STATUSES,
+  APPLICATION_WORK_MODES,
+} from "../../../shared/applicationChoices.mjs";
 import {
   applicationFields,
   applicationPayload,
@@ -73,79 +79,105 @@ export default function ApplicationForm({ row, onSave }) {
 
   return (
     <form className="panel form-grid" onSubmit={handleSubmit}>
-      <label>
-        Company
-        <input required maxLength={160} {...bind("company")} />
-      </label>
+      <fieldset className="form-section">
+        <legend>Application</legend>
+        <label>
+          Company
+          <input required maxLength={160} {...bind("company")} />
+        </label>
 
-      <label>
-        Job role
-        <input required maxLength={160} {...bind("role")} />
-      </label>
+        <label>
+          Job role
+          <input required maxLength={160} {...bind("role")} />
+        </label>
 
-      <label>
-        Status
-        <select {...bind("status")}>
-          {APPLICATION_STATUSES.map((status) => (
-            <option key={status} value={status}>
-              {status}
-            </option>
-          ))}
-        </select>
-      </label>
+        <label>
+          Status
+          <select {...bind("status")}>
+            {APPLICATION_STATUSES.map((status) => (
+              <option key={status} value={status}>
+                {status}
+              </option>
+            ))}
+          </select>
+        </label>
 
-      <label>
-        Applied date
-        <input
-          type="date"
-          required={form.status !== "Saved"}
-          {...bind("applied_date")}
-        />
-      </label>
+        <label>
+          Applied date
+          <input
+            type="date"
+            required={form.status !== "Saved"}
+            {...bind("applied_date")}
+          />
+        </label>
 
-      <label>
-        Source
-        <select {...bind("source")}>
-          <option value="">Select a source</option>
-          {APPLICATION_SOURCES.map((source) => (
-            <option key={source} value={source}>
-              {source}
-            </option>
-          ))}
-        </select>
-      </label>
+        <label className="full">
+          Notes
+          <textarea
+            required
+            rows={4}
+            maxLength={4000}
+            {...bind("notes")}
+          />
+        </label>
+      </fieldset>
 
-      <label>
-        Priority
-        <select {...bind("priority")}>
-          <option value="">Set priority</option>
-          {APPLICATION_PRIORITIES.map((priority) => (
-            <option key={priority} value={priority}>
-              {priority}
-            </option>
-          ))}
-        </select>
-      </label>
+      <fieldset className="form-section">
+        <legend>Job details (optional)</legend>
+        <label>
+          Job posting URL
+          <input type="url" maxLength={2048} {...bind("job_url")} />
+        </label>
 
-      <label>
-        Location
-        <input maxLength={200} {...bind("location")} />
-      </label>
+        <label>
+          Location
+          <input maxLength={200} {...bind("location")} />
+        </label>
 
-      <label>
-        Job URL
-        <input type="url" maxLength={2048} {...bind("job_url")} />
-      </label>
+        <label>
+          Job type
+          <select {...bind("job_type")}>
+            <option value="">Select a job type</option>
+            {APPLICATION_JOB_TYPES.map((type) => (
+              <option key={type} value={type}>{type}</option>
+            ))}
+          </select>
+        </label>
 
-      <label className="full">
-        Notes
-        <textarea
-          required
-          rows={4}
-          maxLength={4000}
-          {...bind("notes")}
-        />
-      </label>
+        <label>
+          Work mode
+          <select {...bind("work_mode")}>
+            <option value="">Select a work mode</option>
+            {APPLICATION_WORK_MODES.map((mode) => (
+              <option key={mode} value={mode}>{mode}</option>
+            ))}
+          </select>
+        </label>
+
+        <label>
+          Application source
+          <select {...bind("source")}>
+            <option value="">Select a source</option>
+            {APPLICATION_SOURCES.map((source) => (
+              <option key={source} value={source}>
+                {source}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <label>
+          Priority
+          <select {...bind("priority")}>
+            <option value="">Set priority</option>
+            {APPLICATION_PRIORITIES.map((priority) => (
+              <option key={priority} value={priority}>
+                {priority}
+              </option>
+            ))}
+          </select>
+        </label>
+      </fieldset>
 
       <div className="full">
         <ErrorMessage message={error} />

@@ -1,10 +1,12 @@
 import { useState } from "react";
 import { Link } from "react-router";
 import { APPLICATION_STATUSES } from "../../../shared/applicationChoices.mjs";
+import ApplicationActions from "./ApplicationActions.jsx";
+import ApplicationFavoriteButton from "./ApplicationFavoriteButton.jsx";
 import { ApplicationStatusSelect, StatusBadge } from "./SharedComponents.jsx";
 import { formatApplicationDate } from "../utils/formatApplicationDate.js";
 
-export default function ApplicationBoard({ rows, onMove, disabled }) {
+export default function ApplicationBoard({ rows, onMove, disabled, onDelete, onFavorite }) {
   const [draggedId, setDraggedId] = useState(null);
   const [target, setTarget] = useState(null);
   const dragged = rows.find((row) => row.id === draggedId);
@@ -45,6 +47,7 @@ export default function ApplicationBoard({ rows, onMove, disabled }) {
               <article
                 key={application.id}
                 className="board-card"
+                data-dragging={draggedId === application.id || undefined}
                 draggable={!disabled}
                 onDragStart={(event) => {
                   event.dataTransfer.effectAllowed = "move";
@@ -53,9 +56,17 @@ export default function ApplicationBoard({ rows, onMove, disabled }) {
                 }}
                 onDragEnd={endDrag}
               >
-                <Link className="strong-link" to={`/applications/${application.id}`}>{application.company}</Link>
+                <div className="board-card-heading">
+                  <Link className="strong-link" to={`/applications/${application.id}`}>{application.company}</Link>
+                  <ApplicationActions application={application} disabled={disabled} onDelete={onDelete} />
+                </div>
                 <p>{application.role}</p>
-                {application.applied_date && <span className="muted app-date">{formatApplicationDate(application.applied_date)}</span>}
+                <div className="board-card-controls">
+                  {application.applied_date && (
+                    <span className="muted app-date">{formatApplicationDate(application.applied_date)}</span>
+                  )}
+                  <ApplicationFavoriteButton application={application} disabled={disabled} onToggle={onFavorite} />
+                </div>
                 <ApplicationStatusSelect application={application} onMove={onMove} disabled={disabled} />
               </article>
             ))}

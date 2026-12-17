@@ -7,6 +7,8 @@ const INITIAL_FIELDS = {
   job_url: "",
   source: "",
   location: "",
+  job_type: "",
+  work_mode: "",
   priority: "",
 };
 
@@ -25,6 +27,9 @@ export function applicationPayload(form) {
     applied_date: form.applied_date || null,
     source: form.source || null,
     job_url: form.job_url || null,
+    location: form.location.trim() || null,
+    job_type: form.job_type || null,
+    work_mode: form.work_mode || null,
     priority: form.priority || null,
   };
 }

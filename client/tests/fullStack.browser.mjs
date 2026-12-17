@@ -448,11 +448,12 @@ test("Roleward Browser → Express → PostgreSQL", async (t) => {
       await alice.getByText("Interview", { exact: true }).waitFor();
 
       const remove = alice.getByRole("button", { name: "Delete application" });
-      alice.once("dialog", (dialog) => dialog.dismiss());
+      const confirmation = alice.getByRole("dialog", { name: "Delete application?" });
       await remove.click();
+      await confirmation.getByRole("button", { name: "Cancel" }).click();
       await heading(alice, application.company);
-      alice.once("dialog", (dialog) => dialog.accept());
       await remove.click();
+      await confirmation.getByRole("button", { name: "Delete application" }).click();
       await alice.waitForURL(origin + "/applications");
       await alice.getByText("No applications yet.", { exact: true }).waitFor();
       assert.equal(
@@ -499,7 +500,7 @@ test("Roleward Browser → Express → PostgreSQL", async (t) => {
         await statusFilter(page, name, count).waitFor();
       }
       await statusFilter(page, "Applied", 27).click();
-      const search = page.getByRole("searchbox", { name: "Company" });
+      const search = page.getByRole("searchbox", { name: "Search" });
       await search.fill("nOrTh");
       const pages = page.getByRole("navigation", { name: "Application pages" });
       const previous = pages.getByRole("button", { name: "Previous" });

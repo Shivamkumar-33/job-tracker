@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
-import { Columns3, List, Search } from "lucide-react";
+import { Columns3, Heart, List, Search } from "lucide-react";
 import {
   AddApplicationLink,
   ApplicationList,
@@ -9,20 +9,24 @@ import {
   ResourceState,
 } from "../components/SharedComponents.jsx";
 import { useResource } from "../hooks/useResource.js";
+import { useApplicationFavorite } from "../hooks/useApplicationFavorite.js";
+import ApplicationAnalytics from "../components/ApplicationAnalytics.jsx";
 import ApplicationBoard from "../components/ApplicationBoard.jsx";
+import DeleteApplicationDialog from "../components/DeleteApplicationDialog.jsx";
 import { requestApi } from "../services/apiClient.js";
-import { APPLICATION_STATUSES } from "../../../shared/applicationChoices.mjs";
+import { APPLICATION_JOB_TYPES, APPLICATION_STATUSES } from "../../../shared/applicationChoices.mjs";
 
 const STATUS_FILTERS = ["", ...APPLICATION_STATUSES.slice(1), APPLICATION_STATUSES[0]];
-const FILTER_KEYS = ["search", "status", "sort", "page"];
+const FILTER_KEYS = ["search", "status", "job_type", "favorites", "sort", "page"];
 
-export default function Applications() {
+export default function Applications({ showAnalytics = false }) {
   const [filters, setFilters] = useSearchParams();
   const board = filters.get("view") === "board";
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [dateRequest, setDateRequest] = useState(null);
+  const [deleteRequest, setDeleteRequest] = useState(null);
   const dateDialog = useRef(null);
   useEffect(() => {
     if (dateRequest) dateDialog.current.showModal();
@@ -45,10 +49,18 @@ export default function Applications() {
   const resource = useResource(
     search === debouncedSearch ? `/applications?${apiFilters}` : null,
   );
-  const summary = useResource("/applications/stats");
+  const today = new Date();
+  const asOf = [today.getFullYear(), today.getMonth() + 1, today.getDate()]
+    .map((part) => String(part).padStart(2, "0"))
+    .join("-");
+  const summary = useResource(showAnalytics ? `/applications/stats?asOf=${asOf}` : "/applications/stats");
 
   const selectedStatus = filters.get("status") || "";
+  const selectedJobType = filters.get("job_type") || "";
+  const favoritesOnly = filters.get("favorites") === "true";
   const sort = filters.get("sort") || "newest";
+  const { savingFavorite, toggleFavorite } = useApplicationFavorite(handleFavoriteSaved, setError);
+  const mutationPending = saving || savingFavorite;
 
   function setFilter(key, value) {
     const next = new URLSearchParams(window.location.search);
@@ -70,7 +82,7 @@ export default function Applications() {
 
   async function saveStatus(application, status, appliedDate) {
     setSaving(true);
-    setMessage("Saving status…");
+    setMessage(`Saving status for ${application.company}…`);
     setError("");
     try {
       await requestApi(`/applications/${application.id}/status`, {
@@ -82,14 +94,14 @@ export default function Applications() {
       summary.reload();
     } catch (failure) {
       setMessage("");
-      setError(failure.message);
+      setError(failure.message || "Failed to update application status.");
     } finally {
       setSaving(false);
     }
   }
 
   function move(application, status) {
-    if (saving || application.status === status) return;
+    if (mutationPending || application.status === status) return;
     if (!application.applied_date && status !== "Saved") {
       setDateRequest({ application, status });
       return;
@@ -97,15 +109,72 @@ export default function Applications() {
     saveStatus(application, status);
   }
 
+  function moveToPreviousPageIfLastItem(id) {
+    const currentPage = resource.data;
+    if (
+      currentPage?.page > 1 &&
+      currentPage.items.length === 1 &&
+      currentPage.items[0].id === id &&
+      new URLSearchParams(window.location.search).toString() === filters.toString()
+    ) {
+      setFilter("page", currentPage.page - 1);
+    }
+  }
+
+  function handleFavoriteSaved({ id, is_favorite }) {
+    setMessage(is_favorite ? "Added to favorites." : "Removed from favorites.");
+    if (favoritesOnly && !is_favorite) {
+      moveToPreviousPageIfLastItem(id);
+      resource.reload();
+    } else if (new URLSearchParams(window.location.search).toString() !== filters.toString()) {
+      resource.reload();
+    } else {
+      resource.updateData((data) => ({
+        ...data,
+        items: data.items.map((item) => item.id === id ? { ...item, is_favorite } : item),
+      }));
+    }
+  }
+
+  function handleDeleted(application) {
+    moveToPreviousPageIfLastItem(application.id);
+    setError("");
+    setMessage(`Deleted your application at ${application.company}.`);
+    resource.reload();
+    summary.reload();
+  }
+
   return (
     <>
       <PageHeading
-        title="My applications"
-        action={<AddApplicationLink />}
+        title={showAnalytics ? "Dashboard" : "My applications"}
+        action={
+          <div className="actions">
+            {showAnalytics && <a className="button" href="#application-management">Manage applications</a>}
+            <AddApplicationLink />
+          </div>
+        }
       />
 
-      <section className="panel" aria-label="Applications">
+      {showAnalytics && (
         <ResourceState resource={summary}>
+          {(stats) => <ApplicationAnalytics stats={stats} onRetry={summary.reload} />}
+        </ResourceState>
+      )}
+
+      <section className="panel" id="application-management" tabIndex={-1} aria-label="Applications">
+        <div className="tracker-heading">
+          {showAnalytics && <h2>My applications</h2>}
+          <div className="view-toggle" role="group" aria-label="Application view">
+            <button type="button" aria-pressed={!board} onClick={() => setFilter("view", "")}>
+              <List size={16} aria-hidden="true" /> List
+            </button>
+            <button type="button" aria-pressed={board} onClick={() => setFilter("view", "board")}>
+              <Columns3 size={16} aria-hidden="true" /> Board
+            </button>
+          </div>
+        </div>
+        {(!showAnalytics || summary.data) && <ResourceState resource={summary}>
           {(stats) => (
             <div
               className="status-filters"
@@ -128,21 +197,29 @@ export default function Applications() {
               ))}
             </div>
           )}
-        </ResourceState>
+        </ResourceState>}
 
         <div className="filters">
           <label>
             <span>
-              <Search size={15} aria-hidden="true" /> Company
+              <Search size={15} aria-hidden="true" /> Search
             </span>
 
             <input
               type="search"
               maxLength={160}
-              placeholder="Search by company"
+              placeholder="Company or job title"
               value={search}
               onChange={(event) => setFilter("search", event.target.value)}
             />
+          </label>
+
+          <label>
+            Job type
+            <select value={selectedJobType} onChange={(event) => setFilter("job_type", event.target.value)}>
+              <option value="">All job types</option>
+              {APPLICATION_JOB_TYPES.map((type) => <option key={type} value={type}>{type}</option>)}
+            </select>
           </label>
 
           <label>
@@ -158,6 +235,14 @@ export default function Applications() {
 
           <button
             type="button"
+            aria-pressed={favoritesOnly}
+            onClick={() => setFilter("favorites", favoritesOnly ? "" : "true")}
+          >
+            <Heart size={16} aria-hidden="true" /> Favorites
+          </button>
+
+          <button
+            type="button"
             onClick={clearFilters}
             disabled={!FILTER_KEYS.some((key) => filters.has(key))}
           >
@@ -165,18 +250,10 @@ export default function Applications() {
           </button>
         </div>
 
-        <div className="view-toggle" role="group" aria-label="Application view">
-          <button type="button" aria-pressed={!board} onClick={() => setFilter("view", "")}>
-            <List size={16} aria-hidden="true" /> List
-          </button>
-          <button type="button" aria-pressed={board} onClick={() => setFilter("view", "board")}>
-            <Columns3 size={16} aria-hidden="true" /> Board
-          </button>
-        </div>
         <p className="move-message" aria-live="polite">{message}</p>
         <ErrorMessage message={error} />
         {dateRequest && (
-          <dialog ref={dateDialog} className="date-dialog" aria-labelledby="move-title" onClose={() => setDateRequest(null)}>
+          <dialog ref={dateDialog} className="application-dialog" aria-labelledby="move-title" onClose={() => setDateRequest(null)}>
             <form onSubmit={(event) => {
               event.preventDefault();
               const date = event.currentTarget.elements.appliedDate.value;
@@ -192,18 +269,29 @@ export default function Applications() {
             </form>
           </dialog>
         )}
+        {deleteRequest && (
+          <DeleteApplicationDialog
+            application={deleteRequest}
+            onClose={() => setDeleteRequest(null)}
+            onDeleted={handleDeleted}
+          />
+        )}
         <ResourceState resource={resource}>
           {({ items, hasNext, page }) => (
             <>
               {items.length > 0 ? (
-                board ? <ApplicationBoard rows={items} disabled={saving} onMove={move} />
-                  : <ApplicationList rows={items} disabled={saving} onMove={move} />
+                board ? <ApplicationBoard rows={items} disabled={mutationPending} onMove={move} onDelete={setDeleteRequest} onFavorite={toggleFavorite} />
+                  : <ApplicationList rows={items} disabled={mutationPending} onMove={move} onDelete={setDeleteRequest} onFavorite={toggleFavorite} />
               ) : (
-                <p className="empty">
-                  {page > 1 ? "No applications on this page." : selectedStatus || search
+                <div className="empty tracker-empty">
+                  <h3>{page > 1 ? "No applications on this page." : selectedStatus || search || selectedJobType || favoritesOnly
                     ? "No applications match these filters."
-                    : "No applications yet."}
-                </p>
+                    : "No applications yet."}</h3>
+                  <p>{page > 1 ? "Use Previous to return to an earlier page."
+                    : selectedStatus || search || selectedJobType || favoritesOnly
+                      ? "Change the search or clear your filters to see more applications."
+                      : "Choose Add application to track your first role."}</p>
+                </div>
               )}
 
               {(page > 1 || hasNext) && (

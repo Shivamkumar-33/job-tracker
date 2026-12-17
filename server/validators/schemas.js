@@ -1,12 +1,15 @@
 import { z } from "zod";
 import {
+  APPLICATION_JOB_TYPES,
   APPLICATION_PRIORITIES,
   APPLICATION_SOURCES,
   APPLICATION_STATUSES,
+  APPLICATION_WORK_MODES,
 } from "../../shared/applicationChoices.mjs";
 
 const id = z.uuid();
 const status = z.enum(APPLICATION_STATUSES);
+const jobType = z.enum(APPLICATION_JOB_TYPES);
 
 const requiredText = (label, maxLength) =>
   z.string().trim().min(1, `Enter ${label}.`).max(maxLength);
@@ -40,6 +43,9 @@ export const APPLICATION_ID_PARAMS_SCHEMA = z.object({ id });
 export const APPLICATION_STATUS_SCHEMA = z.strictObject({
   status,
   applied_date: z.iso.date().optional(),
+});
+export const APPLICATION_FAVORITE_SCHEMA = z.strictObject({
+  is_favorite: z.boolean(),
 });
 
 export const CREDENTIALS_SCHEMA = z.strictObject({
@@ -76,6 +82,8 @@ export const APPLICATION_BODY_SCHEMA = z
     job_url: optionalUrl,
     source: z.enum(APPLICATION_SOURCES).nullish(),
     location: optionalText(200),
+    job_type: jobType.nullish(),
+    work_mode: z.enum(APPLICATION_WORK_MODES).nullish(),
     priority: z.enum(APPLICATION_PRIORITIES).nullish(),
   })
   .refine((input) => input.status === "Saved" || Boolean(input.applied_date), {
@@ -88,5 +96,11 @@ export const APPLICATION_LIST_QUERY_SCHEMA = z.strictObject({
   limit: z.coerce.number().int().min(1).max(50).default(25),
   search: z.string().trim().max(160).optional(),
   status: status.optional(),
+  job_type: jobType.optional(),
+  favorites: z.enum(["true", "false"]).optional().transform((value) => value === "true"),
   sort: z.enum(["newest", "oldest"]).default("newest"),
+});
+
+export const APPLICATION_STATS_QUERY_SCHEMA = z.object({
+  asOf: z.iso.date().refine((date) => date >= "1000-01-01").optional(),
 });

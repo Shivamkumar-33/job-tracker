@@ -103,6 +103,9 @@ test("login restores the requested URL and a failed save retains the draft for r
         });
 
       case "/api/applications/example":
+        if (request.method() === "PUT") {
+          savedApplication = { ...savedApplication, ...request.postDataJSON() };
+        }
         return route.fulfill({
           json: { data: savedApplication },
         });
@@ -136,6 +139,11 @@ test("login restores the requested URL and a failed save retains the draft for r
   const notes = page.getByLabel("Notes");
   const status = page.getByLabel("Status");
   const appliedDate = page.getByLabel("Applied date");
+  const jobUrl = page.getByLabel("Job posting URL");
+  const location = page.getByLabel("Location");
+  const jobType = page.getByLabel("Job type");
+  const workMode = page.getByLabel("Work mode");
+  const source = page.getByLabel("Application source");
 
   const submit = page.getByRole("button", {
     name: "Save application",
@@ -144,6 +152,11 @@ test("login restores the requested URL and a failed save retains the draft for r
   await company.fill("Example employer");
   await role.fill("Engineer");
   await notes.fill("Follow up");
+  await jobUrl.fill("https://example.test/jobs/engineer");
+  await location.fill("Bengaluru");
+  await jobType.selectOption("Full-time");
+  await workMode.selectOption("Hybrid");
+  await source.selectOption("Referral");
 
   // Verify required applied date validation.
   await status.selectOption("Applied");
@@ -166,6 +179,8 @@ test("login restores the requested URL and a failed save retains the draft for r
   assert.equal(await role.inputValue(), "Engineer");
   assert.equal(await notes.inputValue(), "Follow up");
   assert.equal(await status.inputValue(), "Saved");
+  assert.equal(await jobType.inputValue(), "Full-time");
+  assert.equal(await workMode.inputValue(), "Hybrid");
 
   // Retry and verify successful persistence.
   await submit.click();
@@ -178,6 +193,32 @@ test("login restores the requested URL and a failed save retains the draft for r
   assert.equal(savedApplication.notes, "Follow up");
   assert.equal(savedApplication.status, "Saved");
   assert.equal(savedApplication.applied_date, null);
+  assert.equal(savedApplication.job_url, "https://example.test/jobs/engineer");
+  assert.equal(savedApplication.location, "Bengaluru");
+  assert.equal(savedApplication.job_type, "Full-time");
+  assert.equal(savedApplication.work_mode, "Hybrid");
+  assert.equal(savedApplication.source, "Referral");
+  assert.equal(
+    await page.getByRole("link", { name: "Open job posting" }).getAttribute("href"),
+    savedApplication.job_url,
+  );
+  for (const value of ["Bengaluru", "Full-time", "Hybrid", "Referral"]) {
+    await page.locator(".details-grid").getByText(value, { exact: true }).waitFor();
+  }
+
+  await page.getByRole("link", { name: "Edit application" }).click();
+  assert.equal(await jobUrl.inputValue(), savedApplication.job_url);
+  assert.equal(await location.inputValue(), "Bengaluru");
+  assert.equal(await jobType.inputValue(), "Full-time");
+  assert.equal(await workMode.inputValue(), "Hybrid");
+  assert.equal(await source.inputValue(), "Referral");
+  await jobType.selectOption("");
+  await workMode.selectOption("Remote");
+  await submit.click();
+  await page.locator(".details-grid").getByText("Remote", { exact: true }).waitFor();
+  assert.equal(savedApplication.job_type, null);
+  assert.equal(savedApplication.work_mode, "Remote");
+  assert.equal(savedApplication.notes, "Follow up");
 });
 
 function mockSession(id) {

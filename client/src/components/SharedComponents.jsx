@@ -1,5 +1,7 @@
-import { ArrowUpRight, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 import { Link } from "react-router";
+import ApplicationActions from "./ApplicationActions.jsx";
+import ApplicationFavoriteButton from "./ApplicationFavoriteButton.jsx";
 import { formatApplicationDate } from "../utils/formatApplicationDate.js";
 import { APPLICATION_STATUSES } from "../../../shared/applicationChoices.mjs";
 
@@ -27,9 +29,10 @@ export function ResourceState({ resource, children }) {
 
   if (isLoading) {
     return (
-      <p className="panel" role="status">
-        Loading…
-      </p>
+      <div className="panel resource-loading" role="status">
+        <span>Loading…</span>
+        <span className="skeleton-lines" aria-hidden="true"><i /><i /></span>
+      </div>
     );
   }
 
@@ -92,7 +95,7 @@ export function ApplicationStatusSelect({ application, onMove, disabled }) {
   );
 }
 
-export function ApplicationList({ rows, onMove, disabled }) {
+export function ApplicationList({ rows, onMove, disabled, onDelete, onFavorite }) {
   return (
     <div className="application-list">
       <div
@@ -105,7 +108,7 @@ export function ApplicationList({ rows, onMove, disabled }) {
       </div>
 
       {rows.map((application) => {
-        const { id, company, role, status, applied_date } = application;
+        const { id, company, role, applied_date } = application;
         const applicationPath = `/applications/${id}`;
 
         return (
@@ -117,21 +120,16 @@ export function ApplicationList({ rows, onMove, disabled }) {
               <p>{role}</p>
             </div>
 
-            {onMove ? (
-              <ApplicationStatusSelect application={application} onMove={onMove} disabled={disabled} />
-            ) : <StatusBadge status={status} />}
+            <ApplicationStatusSelect application={application} onMove={onMove} disabled={disabled} />
 
             <span className="muted app-date">
               {formatApplicationDate(applied_date)}
             </span>
 
-            <Link
-              className="icon-link"
-              aria-label={`View ${company} application`}
-              to={applicationPath}
-            >
-              <ArrowUpRight size={18} aria-hidden="true" />
-            </Link>
+            <div className="application-row-actions">
+              <ApplicationFavoriteButton application={application} disabled={disabled} onToggle={onFavorite} />
+              <ApplicationActions application={application} disabled={disabled} onDelete={onDelete} />
+            </div>
           </article>
         );
       })}

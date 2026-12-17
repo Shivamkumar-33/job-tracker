@@ -14,7 +14,10 @@ const application = {
   notes: "Notes".repeat(400),
   location: "City".repeat(50),
   applied_date: "2026-12-02",
+  created_at: "2026-12-02T10:30:00Z",
   status: "Interview",
+  job_type: "Contract",
+  is_favorite: false,
 };
 
 async function checkBounds(page, label) {
@@ -56,11 +59,17 @@ test("public and workspace pages reflow across supported viewport sizes", async 
   });
   let isSignedIn = false;
   let state = "populated";
+  let countsOnly = false;
   let record = { ...application };
   let rejectMove = false;
+  let rejectFavorite = false;
   let release;
+  let deleteAttempts = 0;
+  const releaseDelete = Promise.withResolvers();
+  t.after(() => releaseDelete.resolve());
   await page.route("**/api/**", async (route) => {
-    const path = new URL(route.request().url()).pathname;
+    const request = route.request();
+    const { pathname: path, searchParams } = new URL(request.url());
     let data;
     if (path.endsWith("/auth/session")) {
       if (!isSignedIn) return route.fulfill({ status: 401, json: {} });
@@ -68,12 +77,45 @@ test("public and workspace pages reflow across supported viewport sizes", async 
         accessToken: "sample",
         user: { name: "Tester", email: "long".repeat(45) + "@example.test" },
       };
-    } else if (path.endsWith("/stats"))
-      data = { total: 1, counts: { [record.status]: 1 } };
-    else if (path.endsWith("/sample/status")) {
-      assert.equal(route.request().method(), "PATCH");
+    } else if (path.endsWith("/stats")) {
+      data = record ? { total: 1, counts: { [record.status]: 1 } } : { total: 0, counts: {} };
+      if (searchParams.has("asOf") && !countsOnly) {
+        assert.match(searchParams.get("asOf"), /^\d{4}-\d{2}-\d{2}$/);
+        const count = record && record.status !== "Saved" ? 1 : 0;
+        data = {
+          ...data,
+          counts: { Saved: 0, Applied: 0, Interview: 0, Offered: 0, Rejected: 0, ...data.counts },
+          asOf: "2026-12-17",
+          weekly: [{ start: "2026-11-30", count }, { start: "2026-12-07", count: 0 }],
+          monthly: [{ start: "2026-12-01", count }],
+          recent: record ? [record] : [],
+        };
+      }
+    } else if (path.endsWith("/sample/status")) {
+      assert.equal(request.method(), "PATCH");
       if (rejectMove) return route.fulfill({ status: 503, json: { message: "Try the move again." } });
-      record = { ...record, ...route.request().postDataJSON() };
+      record = { ...record, ...request.postDataJSON() };
+      data = record;
+    } else if (path.endsWith("/sample/favorite")) {
+      assert.equal(request.method(), "PATCH");
+      const { is_favorite } = request.postDataJSON();
+      assert.equal(typeof is_favorite, "boolean");
+      if (rejectFavorite) {
+        return route.fulfill({ status: 503, json: { message: "Try saving the favorite again." } });
+      }
+      record = { ...record, is_favorite };
+      data = { id: record.id, is_favorite };
+    } else if (path.endsWith("/applications/sample")) {
+      if (request.method() === "DELETE") {
+        deleteAttempts += 1;
+        if (deleteAttempts === 1) {
+          await releaseDelete.promise;
+          return route.fulfill({ status: 503, json: { message: "Try deleting again." } });
+        }
+        record = null;
+      } else if (request.method() === "PUT") {
+        record = { ...record, ...request.postDataJSON() };
+      }
       data = record;
     }
     else if (path.endsWith("/applications")) {
@@ -86,10 +128,18 @@ test("public and workspace pages reflow across supported viewport sizes", async 
         await new Promise((resolve) => {
           release = resolve;
         });
+      const search = searchParams.get("search")?.toLowerCase() || "";
+      const status = searchParams.get("status");
+      const jobType = searchParams.get("job_type");
+      const matches = record &&
+        (!search || [record.company, record.role].some((value) => value.toLowerCase().includes(search))) &&
+        (!status || record.status === status) &&
+        (!jobType || record.job_type === jobType) &&
+        (searchParams.get("favorites") !== "true" || record.is_favorite);
       data = {
-        items: state === "empty" ? [] : [record],
-        page: 1,
-        hasNext: true,
+        items: state === "empty" || !matches ? [] : [record],
+        page: Number(searchParams.get("page") || 1),
+        hasNext: Boolean(record),
       };
     } else data = application;
     await route.fulfill({ json: { data } });
@@ -177,15 +227,40 @@ test("public and workspace pages reflow across supported viewport sizes", async 
   await page.getByRole("button", { name: "Applied 1", exact: true }).waitFor();
   assert.equal(record.applied_date, "2026-12-10");
   await page.setViewportSize({ width: 320, height: 568 });
+  countsOnly = true;
+  await page.goto(url + "/dashboard");
+  const distribution = page.getByRole("region", { name: "Status distribution" });
+  await page.getByRole("heading", { name: "Dashboard", level: 1 }).waitFor();
+  await page.keyboard.press("Tab");
+  assert.equal(await page.evaluate(() => document.activeElement.textContent), "Skip to workspace");
+  await page.keyboard.press("Enter");
+  assert.equal(await page.evaluate(() => document.activeElement.id), "workspace-content");
+  await distribution.getByText("Total tracked applications 1", { exact: true }).waitFor();
+  const activity = page.getByRole("region", { name: "Application activity" });
+  await activity.getByText(/updated Roleward server/).waitFor();
+  assert.equal(await page.getByRole("region", { name: "Recent applications" }).count(), 0);
+  countsOnly = false;
+  await activity.getByRole("button", { name: "Retry analytics" }).tap();
+  const weekly = activity.getByRole("list", { name: "Applications by week starting Monday" });
+  await weekly.getByText("0", { exact: true }).waitFor();
+  await activity.getByRole("button", { name: "Monthly" }).tap();
+  await activity.getByRole("list", { name: "Applications by month" })
+    .getByText("1", { exact: true }).waitFor();
+  await checkBounds(page, "dashboard monthly activity");
+  const recent = page.getByRole("region", { name: "Recent applications" });
+  await recent.getByRole("link", { name: /recent application/ }).tap();
+  await page.waitForURL("**/applications/sample");
   await page.goto(url + "/dashboard");
   const menu = page.getByLabel("Navigation menu");
   await menu.tap();
+  await menu.locator("..").getByRole("link", { name: "Applications", exact: true }).waitFor();
   await checkBounds(page, "open mobile menu");
   await page.keyboard.press("Escape");
   assert.equal(await menu.evaluate((el) => el.parentElement.open), false);
   await menu.press("Enter");
   await page.locator(".mobile-menu").getByText("Add application").tap();
   await page.locator(".form-grid").waitFor();
+  await page.getByRole("group", { name: "Job details (optional)" }).waitFor();
   await page.getByText("Save application").tap();
   assert.equal(
     await page
@@ -196,12 +271,14 @@ test("public and workspace pages reflow across supported viewport sizes", async 
   await page.getByLabel("Account", { exact: true }).tap();
   await checkBounds(page, "open profile");
   await page.goto(url + "/applications/sample");
-  const dialog = page.waitForEvent("dialog").then(async (dialog) => {
-    assert.equal(dialog.type(), "confirm");
-    await dialog.dismiss();
-  });
-  await page.getByText("Delete application").tap();
-  await dialog;
+  const confirmation = page.getByRole("dialog", { name: "Delete application?" });
+  await page.getByRole("button", { name: "Delete application" }).tap();
+  await checkBounds(page, "delete confirmation with long company and role");
+  await page.keyboard.press("Escape");
+  await confirmation.waitFor({ state: "hidden" });
+  assert.equal(deleteAttempts, 0);
+  assert.equal(await page.getByRole("button", { name: "Delete application" })
+    .evaluate((button) => button === document.activeElement), true);
   for (const [mode, selector] of [
     ["empty", ".empty"],
     ["error", "[role=alert]"],
@@ -217,4 +294,102 @@ test("public and workspace pages reflow across supported viewport sizes", async 
       await page.locator("article.application-row").waitFor();
     }
   }
+
+  state = "populated";
+  await page.goto(url + "/applications?view=board");
+  const actions = page.getByLabel(/^Actions for/);
+  await actions.tap();
+  await checkBounds(page, "open board application actions");
+  await page.keyboard.press("Escape");
+  assert.equal(await actions.evaluate((summary) => summary.parentElement.open), false);
+  await actions.press("Enter");
+  await page.getByRole("link", { name: "View details" }).tap();
+  await page.waitForURL("**/applications/sample");
+  await page.locator(".details-grid").waitFor();
+
+  await page.goto(url + "/applications");
+  await actions.tap();
+  await checkBounds(page, "open list application actions");
+  await page.getByRole("link", { name: "Edit application" }).tap();
+  await page.waitForURL("**/applications/sample/edit");
+  await page.getByLabel("Job role").fill("Updated role");
+  await page.getByRole("button", { name: "Save application" }).tap();
+  await page.getByText("Updated role", { exact: true }).waitFor();
+
+  await page.goto(url + "/applications?page=2");
+  const favorite = page.getByRole("button", { name: /^Favorite Updated role/ });
+  rejectFavorite = true;
+  await favorite.tap();
+  await page.getByText("Try saving the favorite again.").waitFor();
+  assert.equal(await favorite.getAttribute("aria-pressed"), "false");
+  rejectFavorite = false;
+  await favorite.tap();
+  await page.getByRole("button", { name: /^Favorite Updated role/, pressed: true }).waitFor();
+
+  const titleSearch = page.getByRole("searchbox", { name: "Search" });
+  await titleSearch.fill("UpDaTeD role");
+  await page.getByRole("button", { name: "Applied 1", exact: true }).tap();
+  const jobType = page.getByRole("combobox", { name: /^Job type/ });
+  await jobType.selectOption("Internship");
+  await page.getByText("No applications match these filters.").waitFor();
+  await jobType.selectOption("Contract");
+  const sort = page.getByRole("combobox", { name: /^Applied date/ });
+  await sort.selectOption("oldest");
+  await page.getByRole("button", { name: "Favorites", exact: true }).tap();
+  await page.getByRole("button", { name: "Board", exact: true }).tap();
+  assert.deepEqual(Object.fromEntries(new URL(page.url()).searchParams), {
+    search: "UpDaTeD role", status: "Applied", job_type: "Contract",
+    sort: "oldest", favorites: "true", view: "board",
+  });
+  await page.locator(".board-card").waitFor();
+  await checkBounds(page, "filtered board with favorite in light mode");
+  await themeToggle.tap();
+  await checkBounds(page, "filtered board with favorite in dark mode");
+  await favorite.tap();
+  await page.getByText("No applications match these filters.").waitFor();
+  assert.equal(record.is_favorite, false);
+  await page.getByRole("button", { name: "Clear filters" }).tap();
+  assert.equal(new URL(page.url()).search, "?view=board");
+  assert.equal(await titleSearch.inputValue(), "");
+  assert.equal(await jobType.inputValue(), "");
+  assert.equal(await sort.inputValue(), "newest");
+  await page.locator(".board-card .strong-link").tap();
+  await page.waitForURL("**/applications/sample");
+  await favorite.tap();
+  await page.getByRole("button", { name: /^Favorite Updated role/, pressed: true }).waitFor();
+  await page.reload();
+  await page.getByRole("button", { name: /^Favorite Updated role/, pressed: true }).waitFor();
+
+  await page.goto(url + "/applications?page=2&search=Company");
+  await actions.tap();
+  await page.getByRole("button", { name: "Delete application" }).tap();
+  await confirmation.getByRole("button", { name: "Cancel" }).tap();
+  assert.equal(deleteAttempts, 0);
+  await actions.tap();
+  await page.getByRole("button", { name: "Delete application" }).tap();
+  const confirmDelete = confirmation.getByRole("button", { name: "Delete application" });
+  await confirmDelete.tap();
+  const pending = confirmation.getByRole("button", { name: "Deleting…" });
+  await pending.waitFor();
+  assert.equal(await pending.isDisabled(), true);
+  await page.keyboard.press("Escape");
+  assert.equal(await confirmation.isVisible(), true);
+  releaseDelete.resolve();
+  await confirmation.getByText("Try deleting again.").waitFor();
+  assert.equal(await page.locator("article.application-row").count(), 1);
+  await confirmDelete.tap();
+  await confirmation.waitFor({ state: "hidden" });
+  await page.waitForURL((location) =>
+    location.pathname === "/applications" &&
+    location.searchParams.get("page") === "1" &&
+    location.searchParams.get("search") === "Company",
+  );
+  await page.getByText("No applications match these filters.").waitFor();
+  await page.getByRole("button", { name: "All 0", exact: true }).waitFor();
+  assert.equal(deleteAttempts, 2);
+  state = "empty";
+  await page.goto(url + "/dashboard");
+  await distribution.getByText("Total tracked applications 0", { exact: true }).waitFor();
+  await activity.getByText("No applications with applied dates in the last 8 weeks.").waitFor();
+  await recent.getByText("No recent applications.").waitFor();
 });

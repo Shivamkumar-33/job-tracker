@@ -1,6 +1,6 @@
 # Roleward - Job application tracker
 
-Roleward lets each user create, view, edit, delete, and search their own job applications. The dashboard shows a count for every status and filters by company and status. React Router handles navigation, React Context holds the signed-in user, and Express verifies the Bearer JWT and its database session before accessing applications in PostgreSQL.
+Roleward lets each user create, view, edit, delete, and search their own job applications. The dashboard shows the current status distribution, weekly and monthly activity, and recently added applications. React Router handles navigation, React Context holds the signed-in user, and Express verifies the Bearer JWT and its database session before accessing applications in PostgreSQL.
 
 ## Run locally
 
@@ -23,11 +23,13 @@ All routes use the `/api` prefix. Send JSON for request bodies. Browser writes r
 | POST   | /auth/session       | Restore credentials from the HttpOnly cookie |
 | GET    | /auth/me            | Retrieve the Bearer-authenticated profile                                     |
 | POST   | /auth/logout        | Revoke this session and clear its cookie                                                 |
-| GET    | /applications       | Return items, page and hasNext. Supports search, status, sort, page and limit (default 25, maximum 50) |
-| GET    | /applications/stats | Count your applications by status                                        |
+| GET    | /applications       | Return items, page and hasNext. Supports search, status, job_type, favorites, sort, page and limit (default 25, maximum 50) |
+| GET    | /applications/stats | Count applications by status and optionally include dashboard analytics |
 | POST   | /applications       | Create an application                                                    |
 | GET    | /applications/:id   | View one application                                                     |
 | PUT    | /applications/:id   | Save the complete edited application                                     |
+| PATCH  | /applications/:id/status | Update the status of an owned application |
+| PATCH  | /applications/:id/favorite | Set the favorite state for an owned application                   |
 | DELETE | /applications/:id   | Delete an application                                                    |
 | GET    | /health             | Check database connectivity                                              |
 
@@ -37,7 +39,17 @@ A new application requires company, role, status and notes. Include applied_date
 
 Application IDs are UUIDs. The API field for the job title is `role`, stored as `job_role` in PostgreSQL.
 
+Search matches substrings of either company or job title, regardless of case. Status, job type, and favorites compose with search. Use `favorites=true` for favorites only and `sort=newest` or `sort=oldest` to order by applied date. Records without a date appear last in both orders. The dashboard keeps filters and the current page in the URL when switching between List and Board. Changing a filter resets pagination. Clear filters keeps the current view.
+
+The heart on a row, card, or details page updates `is_favorite` through `PATCH /applications/:id/favorite`. The request body uses a boolean, and repeating the same request keeps the same state. Migration `008_application_favorites.sql` adds the favorite field and index. Existing applications start unmarked.
+
+Add `?asOf=YYYY-MM-DD` to `/applications/stats` to include eight Monday-start weeks, six calendar months, and the five latest records by creation time. Activity counts the signed-in user's applications in Applied, Interview, Offered, or Rejected by recorded applied date through the requested day. Status counts cover all current records, including Saved.
+
+Optional job details use `job_url`, `location`, `job_type`, `work_mode`, and `source`. Migration `007_application_job_details.sql` adds nullable job type and work mode columns for existing applications. Send `null` to clear either new field on edit. Omitting either new field retains its current value.
+
 API callers can send an optional `Idempotency-Key` header on application creation. Generate a unique key per intended application and reuse it with the same body when the outcome of a request is unknown. Keys accept 1–128 letters, digits, underscores, or hyphens and belong to the signed-in account. A retry returns the existing application's current data with HTTP 201. Reusing the key with different details returns 409. If the application was deleted, the original request returns 410 on retry. Apply database migrations before starting this version of the server.
+
+The workspace navigation opens Dashboard for analytics or Applications for the tracker alone. The tracker heading contains the List and Board switch. Board cards support drag and drop, and each card also has a keyboard-accessible status selector. Add and edit forms group application fields and optional job details.
 
 ## Upgrade an existing database
 
