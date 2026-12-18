@@ -12,7 +12,7 @@ export async function migrate(pool) {
   let releaseError;
 
   try {
-    await client.query("BEGIN");
+    await client.query("BEGIN ISOLATION LEVEL READ COMMITTED");
     await client.query("SET LOCAL lock_timeout = '10s'");
     await client.query("SELECT pg_advisory_xact_lock(631631, 739247)");
     await client.query("SET LOCAL search_path = pg_catalog, pg_temp");
