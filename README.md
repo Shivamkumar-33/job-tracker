@@ -70,8 +70,16 @@ job-tracker/
 ├── render.yaml
 ├── package.json
 └── README.md
-![alt text](image.png)
+
 The frontend handles user interaction and application state. The backend handles authentication, request validation, business logic, and database operations. Shared constants maintain consistency between the frontend and backend.
+
+## Screenshots
+
+<p align="center">
+  <img src="screenshot/image.png"
+       alt="Roleward Dashboard"
+       width="100%">
+</p>
 
 ## Getting Started
 
