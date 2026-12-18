@@ -46,7 +46,7 @@ test("public and workspace pages reflow across supported viewport sizes", async 
     root: fileURLToPath(new URL("../", import.meta.url)),
     configFile: false,
     envDir: false,
-    preview: { host: "127.0.0.1", port: 0 },
+    preview: { host: "127.0.0.1", port: 4173 },
   });
   t.after(() => server.close());
   const browser = await chromium.launch({
@@ -349,6 +349,7 @@ test("public and workspace pages reflow across supported viewport sizes", async 
   await page.getByText("No applications match these filters.").waitFor();
   assert.equal(record.is_favorite, false);
   await page.getByRole("button", { name: "Clear filters" }).tap();
+  await page.waitForFunction(() => document.querySelector('input[type="search"]')?.value === "");
   assert.equal(new URL(page.url()).search, "?view=board");
   assert.equal(await titleSearch.inputValue(), "");
   assert.equal(await jobType.inputValue(), "");

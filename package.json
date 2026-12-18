@@ -14,7 +14,7 @@
     "build": "npm run build -w client",
     "db:setup": "npm run db:setup -w server",
     "test": "npm test -w server",
-    "test:browser": "npm run build && node --test client/tests/*.browser.mjs",
+    "test:browser": "npm run build && node --test --test-concurrency=1 client/tests/*.browser.mjs",
     "test:browser:mocked": "npm run build && node --test client/tests/applicationForm.browser.mjs client/tests/responsive.browser.mjs",
     "lint": "eslint client/src client/tests server shared",
     "format": "prettier --write client/src server shared"

@@ -363,7 +363,7 @@ test("Roleward Browser → Express → PostgreSQL", async (t) => {
       await alice.getByLabel("Location").fill("Remote");
       await alice.getByLabel("Source").selectOption("Referral");
       await alice.getByLabel("Priority").selectOption("High");
-      await alice.getByLabel("Job URL").fill("https://example.test/job");
+      await alice.getByLabel("Job posting URL").fill("https://example.test/job");
       await save.click();
       await heading(alice, application.company);
       const path = new URL(alice.url()).pathname;

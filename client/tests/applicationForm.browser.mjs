@@ -16,7 +16,7 @@ async function openBrowser(t) {
     configFile: false,
     envDir: false,
     root: fileURLToPath(new URL("../", import.meta.url)),
-    preview: { host: "127.0.0.1", port: 0 },
+    preview: { host: "127.0.0.1", port: 4173 },
   });
 
   t.after(() => server.close());
