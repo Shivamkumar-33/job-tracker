@@ -6,10 +6,10 @@ Roleward is a full-stack web application that helps job seekers organize, track,
 
 ## Demo login
 
-A dedicated reviewer account is required before submission. Use a test-only account with synthetic applications, and add its public demo email and password here after creating and verifying it on the live deployment.
+A dedicated reviewer account is available on the live deployment. Use synthetic application data only when testing this shared account.
 
-- Email: `<demo-email>`
-- Password: `<demo-password>`
+- Email: `demo@roleward.example`
+- Password: `Roleward@Demo2026`
 
 ## Features
 
