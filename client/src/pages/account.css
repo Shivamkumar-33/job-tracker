@@ -14,8 +14,9 @@ main.auth-page {
   display: grid;
   gap: clamp(20px, 4vw, 72px);
   max-width: 100rem;
-  margin-block: 0;
+  margin: 0 auto;
   padding: clamp(16px, 3vw, 40px);
+  border-radius: 1rem;
 }
 
 .auth-showcase {
@@ -52,13 +53,49 @@ main.auth-page {
 }
 
 .auth-page .auth-form {
+  display: grid;
   width: 100%;
+  max-width: 26.25rem;
+  margin: auto;
   gap: 0.8rem;
-  padding-block: clamp(1rem, 3vh, 1.75rem);
+  padding: clamp(1rem, 3vh, 1.75rem) clamp(1rem, 5vw, 1.625rem);
+  border-radius: 1.125rem;
+  background: var(--page);
+  border: 1px solid transparent;
 }
 
 .auth-page .auth-intro {
   margin-bottom: 0.25rem;
+}
+
+.auth-intro h1 {
+  margin: 0;
+  color: inherit;
+  font-size: 1.125rem;
+  letter-spacing: -.02em;
+}
+
+.auth-intro p,
+.auth-form #password-help {
+  color: var(--muted);
+  font-size: .8125rem;
+}
+
+.auth-intro p { margin-top: .5rem; }
+
+.auth-form label { gap: .45rem; font-weight: 550; }
+
+.auth-page .auth-form input {
+  min-height: 44px;
+  background: var(--page);
+  border-radius: .45rem;
+  font-size: 1rem;
+}
+
+.auth-password {
+  display: grid;
+  gap: 4px;
+  position: relative;
 }
 
 .auth-page .auth-password input {
@@ -69,14 +106,33 @@ main.auth-page {
   position: absolute;
   inset: auto 5px 0 auto;
   min-width: 44px;
+  min-height: 44px;
+  justify-self: end;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--link);
+  font-size: .8125rem;
 }
 
+.auth-password-toggle:hover { background: none; text-decoration: underline; }
+
 .auth-page .auth-names {
+  display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .5rem;
 }
 
 .auth-page .auth-form #password-help {
   margin-top: 0;
+}
+
+.auth-submit { border-radius: .45rem; }
+.auth-form > a { justify-self: center; font-size: .8125rem; }
+
+.auth-page .auth-form input:autofill {
+  box-shadow: inset 0 0 0 100px var(--page);
+  -webkit-text-fill-color: var(--text);
 }
 
 @media (min-width: 52rem) {
@@ -111,20 +167,6 @@ main.auth-page {
     gap: 0.25rem;
   }
 }
-.auth-page .auth-form {
-  background: var(--page);
-  border-color: transparent;
-}
-
-.auth-page .auth-form input {
-  background: var(--page);
-}
-
-.auth-page .auth-form input:autofill {
-  box-shadow: inset 0 0 0 100px var(--page);
-  -webkit-text-fill-color: var(--text);
-}
-
 :root[data-theme="light"] .auth-showcase img {
   content: url("/account-preview-light.webp");
   mix-blend-mode: multiply;
@@ -133,6 +175,6 @@ main.auth-page {
 @media (prefers-color-scheme: light) {
   :root:not([data-theme]) .auth-showcase img {
     content: url("/account-preview-light.webp");
-  mix-blend-mode: multiply;
+    mix-blend-mode: multiply;
   }
 }

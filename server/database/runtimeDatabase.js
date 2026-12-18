@@ -6,7 +6,7 @@ pg.types.setTypeParser(pg.types.builtins.DATE, (value) => value);
 
 export const pool = createDatabasePool("DATABASE_URL");
 
-export async function verifySessionDatabase() {
+export async function verifyDatabaseReadiness() {
   const {
     rows: [session],
   } = await pool.query(`
@@ -49,6 +49,13 @@ export async function verifySessionDatabase() {
       "shortlist_runtime is missing session privileges. Check app_private schema USAGE and the grants in migration 006.",
     );
   }
+
+  await pool.query(`
+    SELECT id, user_id, company, job_role, status, applied_date, notes,
+           job_url, source, location, priority, job_type, work_mode,
+           is_favorite, created_at, updated_at
+    FROM app_private.applications LIMIT 0
+  `);
 }
 
 export async function verifyRuntimeDatabase() {
@@ -88,11 +95,10 @@ export async function verifyRuntimeDatabase() {
     );
   }
 
-  await verifySessionDatabase();
+  await verifyDatabaseReadiness();
 
   const queries = [
     "SELECT id FROM app_private.users LIMIT 0",
-    "SELECT id FROM app_private.applications LIMIT 0",
     `SELECT user_id, request_key, request_hash, application_id
      FROM app_private.application_create_keys LIMIT 0`,
     `SELECT id, user_id, refresh_token_hash, last_used_at, expires_at

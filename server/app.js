@@ -5,7 +5,7 @@ import cors from "cors";
 import helmet from "helmet";
 import cookieParser from "cookie-parser";
 
-import { verifySessionDatabase } from "./database/runtimeDatabase.js";
+import { verifyDatabaseReadiness } from "./database/runtimeDatabase.js";
 import { requireUser } from "./middleware/auth.js";
 import { errorHandler, fail, send } from "./middleware/errors.js";
 import authRoutes from "./routes/authRoutes.js";
@@ -36,7 +36,6 @@ const app = express();
 app.disable("x-powered-by");
 app.set("trust proxy", trustProxy);
 
-// Security headers
 app.use(
   helmet({
     contentSecurityPolicy: {
@@ -49,13 +48,11 @@ app.use(
   }),
 );
 
-// Prevent caching of API responses
 app.use("/api", (req, res, next) => {
   res.set("Cache-Control", "no-store");
   next();
 });
 
-// Cross-origin requests
 app.use(
   "/api",
   cors({
@@ -73,19 +70,17 @@ app.use("/api", (req, res, next) => {
   const hasCsrfHeader = req.get("X-CSRF-Protection") === "1";
 
   if (!isSafeMethod && (!isAllowedOrigin || !hasCsrfHeader)) {
-    return fail(403, "Request origin could not be verified.");
+    fail(403, "Request origin could not be verified.");
   }
 
   next();
 });
 
-// Request parsing
 app.use("/api", express.json({ limit: "32kb" }), cookieParser());
 
-// Health check
 app.get("/api/health", async (req, res) => {
   try {
-    await verifySessionDatabase();
+    await verifyDatabaseReadiness();
   } catch {
     fail(503, "Database unavailable.");
   }
@@ -93,7 +88,6 @@ app.get("/api/health", async (req, res) => {
   return send(res, { status: "ok" });
 });
 
-// API routes
 app.use("/api/auth", authRoutes);
 app.use("/api/applications", requireUser, applicationRoutes);
 
@@ -118,7 +112,6 @@ if (existsSync(CLIENT_INDEX_PATH)) {
   });
 }
 
-// Central error handler
 app.use(errorHandler);
 
 export { app };

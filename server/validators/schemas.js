@@ -7,27 +7,19 @@ import {
   APPLICATION_WORK_MODES,
 } from "../../shared/applicationChoices.mjs";
 
-const id = z.uuid();
 const status = z.enum(APPLICATION_STATUSES);
 const jobType = z.enum(APPLICATION_JOB_TYPES);
+const databaseText = z.string().refine(
+  (value) => !value.includes("\0"),
+  "Remove invalid text characters.",
+);
+const appliedDate = z.iso.date().refine(
+  (date) => date >= "0001-01-01",
+  "Enter a valid applied date.",
+);
 
 const requiredText = (label, maxLength) =>
-  z.string().trim().min(1, `Enter ${label}.`).max(maxLength);
-
-const optionalText = (maxLength) =>
-  z
-    .string()
-    .trim()
-    .max(maxLength)
-    .nullish()
-    .transform((value) => value || null);
-
-const optionalUrl = z
-  .url({ protocol: /^https?$/ })
-  .max(2048)
-  .nullish();
-
-const optionalDate = z.iso.date().nullish();
+  databaseText.trim().min(1, `Enter ${label}.`).max(maxLength);
 
 const email = z.string().trim().toLowerCase().pipe(z.email().max(254));
 
@@ -39,10 +31,10 @@ const password = z
     "Use at most 72 bytes for your password.",
   );
 
-export const APPLICATION_ID_PARAMS_SCHEMA = z.object({ id });
+export const APPLICATION_ID_PARAMS_SCHEMA = z.object({ id: z.uuid() });
 export const APPLICATION_STATUS_SCHEMA = z.strictObject({
   status,
-  applied_date: z.iso.date().optional(),
+  applied_date: appliedDate.optional(),
 });
 export const APPLICATION_FAVORITE_SCHEMA = z.strictObject({
   is_favorite: z.boolean(),
@@ -77,11 +69,11 @@ export const APPLICATION_BODY_SCHEMA = z
     company: requiredText("a company", 160),
     role: requiredText("a role", 160),
     status,
-    applied_date: optionalDate,
+    applied_date: appliedDate.nullish(),
     notes: requiredText("notes", 4000),
-    job_url: optionalUrl,
+    job_url: databaseText.pipe(z.url({ protocol: /^https?$/ }).max(2048)).nullish(),
     source: z.enum(APPLICATION_SOURCES).nullish(),
-    location: optionalText(200),
+    location: databaseText.trim().max(200).nullish().transform((value) => value || null),
     job_type: jobType.nullish(),
     work_mode: z.enum(APPLICATION_WORK_MODES).nullish(),
     priority: z.enum(APPLICATION_PRIORITIES).nullish(),
@@ -94,7 +86,7 @@ export const APPLICATION_BODY_SCHEMA = z
 export const APPLICATION_LIST_QUERY_SCHEMA = z.strictObject({
   page: z.coerce.number().int().min(1).max(100_000_000).default(1),
   limit: z.coerce.number().int().min(1).max(50).default(25),
-  search: z.string().trim().max(160).optional(),
+  search: databaseText.trim().max(160).optional(),
   status: status.optional(),
   job_type: jobType.optional(),
   favorites: z.enum(["true", "false"]).optional().transform((value) => value === "true"),

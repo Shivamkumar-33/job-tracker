@@ -220,8 +220,19 @@ test("public and workspace pages reflow across supported viewport sizes", async 
   await page.reload();
   await statusControl.selectOption("Applied");
   await page.getByRole("button", { name: "Cancel" }).tap();
+  await page.locator('dialog[aria-labelledby="move-title"]').waitFor({ state: "detached" });
   assert.equal(await statusControl.inputValue(), "Saved");
   await statusControl.selectOption("Applied");
+  await page.getByRole("dialog").waitFor();
+  await page.evaluate(async () => {
+    const dialog = document.querySelector('dialog[aria-labelledby="move-title"]');
+    const status = document.querySelector(".application-status");
+    const closed = new Promise((resolve) => dialog.addEventListener("close", resolve, { once: true }));
+    dialog.querySelector('button[type="button"]').click();
+    status.value = "Applied";
+    status.dispatchEvent(new document.defaultView.Event("change", { bubbles: true }));
+    await closed;
+  });
   await page.getByRole("dialog").getByLabel("Applied date").fill("2026-12-10");
   await page.getByRole("button", { name: "Save status" }).tap();
   await page.getByRole("button", { name: "Applied 1", exact: true }).waitFor();
@@ -274,6 +285,15 @@ test("public and workspace pages reflow across supported viewport sizes", async 
   const confirmation = page.getByRole("dialog", { name: "Delete application?" });
   await page.getByRole("button", { name: "Delete application" }).tap();
   await checkBounds(page, "delete confirmation with long company and role");
+  await page.evaluate(async () => {
+    const dialog = document.querySelector("dialog");
+    const remove = document.querySelector("section.panel button.danger");
+    const closed = new Promise((resolve) => dialog.addEventListener("close", resolve, { once: true }));
+    dialog.querySelector('button[type="button"]').click();
+    remove.click();
+    await closed;
+  });
+  await confirmation.waitFor();
   await page.keyboard.press("Escape");
   await confirmation.waitFor({ state: "hidden" });
   assert.equal(deleteAttempts, 0);

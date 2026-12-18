@@ -36,7 +36,6 @@ export async function migrate(pool) {
 
     const appliedFiles = new Set(rows.map(({ filename }) => filename));
     const pendingFiles = files.filter((file) => !appliedFiles.has(file));
-    const installed = [];
 
     for (const file of pendingFiles) {
       const sql = await readFile(
@@ -51,13 +50,11 @@ export async function migrate(pool) {
          VALUES ($1)`,
         [file],
       );
-
-      installed.push(file);
     }
 
     await client.query("COMMIT");
 
-    return installed;
+    return pendingFiles;
   } catch (error) {
     try {
       await client.query("ROLLBACK");

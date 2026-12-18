@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { requestApi } from "../services/apiClient.js";
 import { ErrorMessage } from "./SharedComponents.jsx";
 
@@ -15,6 +16,12 @@ export default function DeleteApplicationDialog({ application, onClose, onDelete
     cancel.current.focus();
   }, []);
 
+  function closeDialog() {
+    dialog.current.close();
+    // Finish unmounting before another delete request can reopen the dialog.
+    flushSync(onClose);
+  }
+
   async function handleSubmit(event) {
     event.preventDefault();
     if (isDeleting) return;
@@ -30,7 +37,7 @@ export default function DeleteApplicationDialog({ application, onClose, onDelete
     }
 
     if (!dialog.current) return;
-    dialog.current.close();
+    closeDialog();
     onDeleted(application);
   }
 
@@ -40,9 +47,9 @@ export default function DeleteApplicationDialog({ application, onClose, onDelete
       className="application-dialog"
       aria-labelledby={titleId}
       aria-describedby={descriptionId}
-      onClose={onClose}
       onCancel={(event) => {
-        if (isDeleting) event.preventDefault();
+        event.preventDefault();
+        if (!isDeleting) closeDialog();
       }}
     >
       <form onSubmit={handleSubmit}>
@@ -56,7 +63,7 @@ export default function DeleteApplicationDialog({ application, onClose, onDelete
             ref={cancel}
             type="button"
             disabled={isDeleting}
-            onClick={() => dialog.current.close()}
+            onClick={closeDialog}
           >
             Cancel
           </button>

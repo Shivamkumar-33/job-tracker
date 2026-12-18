@@ -501,7 +501,14 @@ test("Roleward Browser → Express → PostgreSQL", async (t) => {
       }
       await statusFilter(page, "Applied", 27).click();
       const search = page.getByRole("searchbox", { name: "Search" });
-      await search.fill("nOrTh");
+      const [searchResponse] = await Promise.all([
+        page.waitForResponse((response) => {
+          const url = new URL(response.url());
+          return url.pathname === "/api/applications" && url.searchParams.get("search") === "nOrTh";
+        }),
+        search.fill("nOrTh"),
+      ]);
+      assert.equal(searchResponse.status(), 200);
       const pages = page.getByRole("navigation", { name: "Application pages" });
       const previous = pages.getByRole("button", { name: "Previous" });
       const next = pages.getByRole("button", { name: "Next" });

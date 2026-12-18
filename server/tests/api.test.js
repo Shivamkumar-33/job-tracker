@@ -263,6 +263,24 @@ test("Roleward account isolation, CRUD, filters, and status counts", async (t) =
     }
     await call(200, "/health");
   });
+  await t.test("startup and health reject incomplete application migrations", async () => {
+    const admin = new pg.Pool({ connectionString: upgradeUrl.href });
+    try {
+      for (const column of ["job_type", "work_mode", "is_favorite"]) {
+        await admin.query(`ALTER TABLE app_private.applications RENAME COLUMN ${column} TO missing_for_test`);
+        try {
+          await assert.rejects(runtime.verifyRuntimeDatabase(), { code: "42703" });
+          await call(503, "/health");
+        } finally {
+          await admin.query(`ALTER TABLE app_private.applications RENAME COLUMN missing_for_test TO ${column}`);
+        }
+      }
+    } finally {
+      await admin.end();
+    }
+    await runtime.verifyRuntimeDatabase();
+    await call(200, "/health");
+  });
   await call(200, "/auth/logout", "POST", undefined, "roleward_refresh=j%3A%7B%7D");
   const legacyLogin = await call(200, "/auth/login", "POST", {
     email: "legacy@example.test",
@@ -293,6 +311,8 @@ test("Roleward account isolation, CRUD, filters, and status counts", async (t) =
   for (const invalid of [
     { email: "missing-domain" },
     { firstName: " " },
+    { firstName: "Alice\0Name" },
+    { lastName: "Rivera\0Name" },
     { lastName: undefined },
     { firstName: "a".repeat(120) },
     { password: "short" },
@@ -456,20 +476,18 @@ test("Roleward account isolation, CRUD, filters, and status counts", async (t) =
     notes: "Confirm next steps",
     source: "Referral",
   };
-  await call(
-    400,
-    "/applications",
-    "POST",
-    { ...applied, applied_date: "2026-02-30" },
-    alice,
-  );
-  await call(
-    400,
-    "/applications",
-    "POST",
-    { ...applied, job_url: "javascript:example" },
-    alice,
-  );
+  for (const invalid of [
+    { applied_date: "2026-02-30" },
+    { applied_date: "0000-01-01" },
+    { job_url: "javascript:example" },
+    { job_url: "https://example.test/job\0posting" },
+    { company: "North\0star" },
+    { role: "Engineer\0" },
+    { notes: "Confirm\0next steps" },
+    { location: "City\0name" },
+  ]) {
+    await call(400, "/applications", "POST", { ...applied, ...invalid }, alice);
+  }
   await call(400, "/applications", "POST", { ...applied, user_id: 2 }, alice);
   const main = (await call(201, "/applications", "POST", { ...applied, job_type: "Full-time" }, alice)).data;
   const newer = (
@@ -504,6 +522,7 @@ test("Roleward account isolation, CRUD, filters, and status counts", async (t) =
     await call(401, path, "PATCH", change);
     await call(404, path, "PATCH", change, bob);
     await call(400, path, "PATCH", { status: "Interview" }, alice);
+    await call(400, path, "PATCH", { ...change, applied_date: "0000-01-01" }, alice);
     await call(400, path, "PATCH", { ...change, notes: "replacement" }, alice);
     const updated = (await call(200, path, "PATCH", change, alice)).data;
     assert.deepEqual(updated, { ...saved, ...change, updated_at: updated.updated_at });
@@ -570,6 +589,7 @@ test("Roleward account isolation, CRUD, filters, and status counts", async (t) =
     0,
   );
   await call(400, "/applications?sort=invalid", "GET", undefined, alice);
+  await call(400, "/applications?search=North%00star", "GET", undefined, alice);
   await t.test("title search and favorite filters paginate within the signed-in account", async () => {
     const favoritePath = `${item}/favorite`;
     const favorite = { is_favorite: true };

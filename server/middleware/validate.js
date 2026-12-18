@@ -8,7 +8,7 @@ export function validate(source, schema) {
       const message =
         result.error.issues[0]?.message || "Invalid request data.";
 
-      return fail(400, message);
+      fail(400, message);
     }
 
     req.validated ??= {};

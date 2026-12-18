@@ -1,4 +1,3 @@
-import { Plus } from "lucide-react";
 import { Link } from "react-router";
 import ApplicationActions from "./ApplicationActions.jsx";
 import ApplicationFavoriteButton from "./ApplicationFavoriteButton.jsx";
@@ -62,19 +61,14 @@ export function PageHeading({ title, description, action }) {
   );
 }
 
-export function AddApplicationLink() {
-  return (
-    <Link className="button primary" to="/applications/new">
-      <Plus size={17} aria-hidden="true" />
-      Add application
-    </Link>
-  );
+export function statusLabel(status) {
+  return status === "Offered" ? "Offer" : status;
 }
 
 export function StatusBadge({ status }) {
   return (
     <span className={`badge ${status.toLowerCase()}`}>
-      {status === "Offered" ? "Offer" : status}
+      {statusLabel(status)}
     </span>
   );
 }
@@ -89,7 +83,7 @@ export function ApplicationStatusSelect({ application, onMove, disabled }) {
       onChange={(event) => onMove(application, event.target.value)}
     >
       {APPLICATION_STATUSES.map((status) => (
-        <option key={status} value={status}>{status === "Offered" ? "Offer" : status}</option>
+        <option key={status} value={status}>{statusLabel(status)}</option>
       ))}
     </select>
   );

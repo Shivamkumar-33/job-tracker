@@ -108,6 +108,7 @@ test("job metadata accepts omitted and cleared fields while retaining validation
   });
   assert.equal(cleared.job_type, null);
   assert.equal(cleared.work_mode, null);
+  assert.equal(APPLICATION_BODY_SCHEMA.parse({ ...application, applied_date: "0001-01-01" }).applied_date, "0001-01-01");
 
   for (const invalid of [
     { job_type: "Remote" },

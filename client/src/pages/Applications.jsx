@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import { useSearchParams } from "react-router";
-import { Columns3, Heart, List, Search } from "lucide-react";
+import { Link, useSearchParams } from "react-router";
+import { Columns3, Heart, List, Plus, Search } from "lucide-react";
 import {
-  AddApplicationLink,
   ApplicationList,
   ErrorMessage,
   PageHeading,
   ResourceState,
+  statusLabel,
 } from "../components/SharedComponents.jsx";
 import { useResource } from "../hooks/useResource.js";
 import { useApplicationFavorite } from "../hooks/useApplicationFavorite.js";
@@ -59,6 +59,8 @@ export default function Applications({ showAnalytics = false }) {
   const selectedJobType = filters.get("job_type") || "";
   const favoritesOnly = filters.get("favorites") === "true";
   const sort = filters.get("sort") || "newest";
+  const hasActiveFilters = Boolean(selectedStatus || search || selectedJobType || favoritesOnly);
+  const ApplicationView = board ? ApplicationBoard : ApplicationList;
   const { savingFavorite, toggleFavorite } = useApplicationFavorite(handleFavoriteSaved, setError);
   const mutationPending = saving || savingFavorite;
 
@@ -89,7 +91,7 @@ export default function Applications({ showAnalytics = false }) {
         method: "PATCH",
         data: { status, ...(appliedDate && { applied_date: appliedDate }) },
       });
-      setMessage(`${application.company} moved to ${status === "Offered" ? "Offer" : status}.`);
+      setMessage(`${application.company} moved to ${statusLabel(status)}.`);
       resource.reload();
       summary.reload();
     } catch (failure) {
@@ -107,6 +109,11 @@ export default function Applications({ showAnalytics = false }) {
       return;
     }
     saveStatus(application, status);
+  }
+
+  function closeDateDialog() {
+    dateDialog.current.close();
+    setDateRequest(null);
   }
 
   function moveToPreviousPageIfLastItem(id) {
@@ -151,7 +158,10 @@ export default function Applications({ showAnalytics = false }) {
         action={
           <div className="actions">
             {showAnalytics && <a className="button" href="#application-management">Manage applications</a>}
-            <AddApplicationLink />
+            <Link className="button primary" to="/applications/new">
+              <Plus size={17} aria-hidden="true" />
+              Add application
+            </Link>
           </div>
         }
       />
@@ -188,7 +198,7 @@ export default function Applications({ showAnalytics = false }) {
                   aria-pressed={selectedStatus === status}
                   onClick={() => setFilter("status", status)}
                 >
-                  {status === "Offered" ? "Offer" : status || "All"}
+                  {statusLabel(status) || "All"}
 
                   <span>
                     {(status ? stats.counts[status] : stats.total) ?? "—"}
@@ -253,17 +263,20 @@ export default function Applications({ showAnalytics = false }) {
         <p className="move-message" aria-live="polite">{message}</p>
         <ErrorMessage message={error} />
         {dateRequest && (
-          <dialog ref={dateDialog} className="application-dialog" aria-labelledby="move-title" onClose={() => setDateRequest(null)}>
+          <dialog ref={dateDialog} className="application-dialog" aria-labelledby="move-title" onCancel={(event) => {
+            event.preventDefault();
+            closeDateDialog();
+          }}>
             <form onSubmit={(event) => {
               event.preventDefault();
               const date = event.currentTarget.elements.appliedDate.value;
-              dateDialog.current.close();
+              closeDateDialog();
               saveStatus(dateRequest.application, dateRequest.status, date);
             }}>
               <h2 id="move-title">When did you apply to {dateRequest.application.company}?</h2>
               <label>Applied date<input type="date" name="appliedDate" required /></label>
               <div className="actions">
-                <button type="button" onClick={() => dateDialog.current.close()}>Cancel</button>
+                <button type="button" onClick={closeDateDialog}>Cancel</button>
                 <button className="primary" type="submit">Save status</button>
               </div>
             </form>
@@ -280,15 +293,14 @@ export default function Applications({ showAnalytics = false }) {
           {({ items, hasNext, page }) => (
             <>
               {items.length > 0 ? (
-                board ? <ApplicationBoard rows={items} disabled={mutationPending} onMove={move} onDelete={setDeleteRequest} onFavorite={toggleFavorite} />
-                  : <ApplicationList rows={items} disabled={mutationPending} onMove={move} onDelete={setDeleteRequest} onFavorite={toggleFavorite} />
+                <ApplicationView rows={items} disabled={mutationPending} onMove={move} onDelete={setDeleteRequest} onFavorite={toggleFavorite} />
               ) : (
                 <div className="empty tracker-empty">
-                  <h3>{page > 1 ? "No applications on this page." : selectedStatus || search || selectedJobType || favoritesOnly
+                  <h3>{page > 1 ? "No applications on this page." : hasActiveFilters
                     ? "No applications match these filters."
                     : "No applications yet."}</h3>
                   <p>{page > 1 ? "Use Previous to return to an earlier page."
-                    : selectedStatus || search || selectedJobType || favoritesOnly
+                    : hasActiveFilters
                       ? "Change the search or clear your filters to see more applications."
                       : "Choose Add application to track your first role."}</p>
                 </div>

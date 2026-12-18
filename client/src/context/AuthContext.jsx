@@ -9,11 +9,10 @@ export function AuthProvider({ children }) {
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
-    const controller = new AbortController();
-    const { signal } = controller;
+    let cancelled = false;
 
     function handleSessionExpired() {
-      controller.abort();
+      cancelled = true;
       setAccessToken(null);
       setError("");
       setUser(null);
@@ -21,14 +20,14 @@ export function AuthProvider({ children }) {
 
     async function checkSession() {
       try {
-        const session = await requestApi("/auth/session", { method: "POST", signal });
+        const session = await requestApi("/auth/session");
 
-        if (!signal.aborted) {
+        if (!cancelled) {
           setAccessToken(session.accessToken);
           setUser(session.user);
         }
       } catch (err) {
-        if (signal.aborted) return;
+        if (cancelled) return;
 
         if (err.status === 401) {
           setUser(null);
@@ -43,7 +42,7 @@ export function AuthProvider({ children }) {
     checkSession();
 
     return () => {
-      controller.abort();
+      cancelled = true;
       window.removeEventListener("roleward:session-expired", handleSessionExpired);
     };
   }, [attempt]);
