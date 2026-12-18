@@ -5,8 +5,6 @@ import {
   getApplicationStats,
   listApplications,
   updateApplication,
-  updateApplicationFavorite,
-  updateApplicationStatus,
 } from "../database/applications.js";
 import { fail, found, send } from "../middleware/errors.js";
 
@@ -22,7 +20,7 @@ export async function listApplicationRecords(req, res) {
 }
 
 export async function getApplicationSummary(req, res) {
-  const summary = await getApplicationStats(req.user.id, req.validated.query.asOf);
+  const summary = await getApplicationStats(req.user.id);
 
   return send(res, summary);
 }
@@ -76,20 +74,6 @@ export async function updateApplicationRecord(req, res) {
   return send(res, found(application));
 }
 
-export async function changeApplicationStatus(req, res) {
-  try {
-    const application = await updateApplicationStatus(
-      req.user.id,
-      req.validated.params.id,
-      req.validated.body,
-    );
-    return send(res, found(application));
-  } catch (error) {
-    if (error.code === "23514") fail(400, "Enter the applied date.");
-    throw error;
-  }
-}
-
 export async function deleteApplicationRecord(req, res) {
   const application = await deleteApplication(
     req.user.id,
@@ -99,14 +83,4 @@ export async function deleteApplicationRecord(req, res) {
   found(application);
 
   return send(res, null);
-}
-
-export async function changeApplicationFavorite(req, res) {
-  const application = await updateApplicationFavorite(
-    req.user.id,
-    req.validated.params.id,
-    req.validated.body.is_favorite,
-  );
-
-  return send(res, found(application));
 }

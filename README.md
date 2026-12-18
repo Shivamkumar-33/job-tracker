@@ -4,14 +4,19 @@ Roleward is a full-stack web application that helps job seekers organize, track,
 
 **[Live Demo](https://shortlist-job-tracker.onrender.com/)** | **[GitHub Repository](https://github.com/Shivamkumar-33/job-tracker)**
 
+## Demo login
+
+A dedicated reviewer account is required before submission. Use a test-only account with synthetic applications, and add its public demo email and password here after creating and verifying it on the live deployment.
+
+- Email: `<demo-email>`
+- Password: `<demo-password>`
+
 ## Features
 
 - **Authentication:** Secure registration, login, logout, and automatic session renewal.
 - **Application Management:** Create, view, update, and delete job applications.
-- **Interactive Dashboard:** Application statistics, weekly and monthly activity, and recent applications.
-- **List & Kanban Views:** Organize applications with drag-and-drop status updates.
-- **Search & Filters:** Search by company or job title and filter by status, job type, and favorites.
-- **Favorites:** Bookmark important job opportunities.
+- **Dashboard:** Total applications and counts by status.
+- **Search & Filters:** Search by company or job title and filter by status.
 - **Responsive Design:** Mobile, tablet, and desktop support with light and dark modes.
 - **Data Privacy:** Each user can access only their own applications.
 
@@ -53,8 +58,6 @@ All endpoints use the `/api` prefix.
 | GET | `/applications/:id` | View an application |
 | PUT | `/applications/:id` | Update an application |
 | DELETE | `/applications/:id` | Delete an application |
-| PATCH | `/applications/:id/status` | Update application status |
-| PATCH | `/applications/:id/favorite` | Update favorite status |
 | GET | `/applications/stats` | Get dashboard statistics |
 | GET | `/health` | Check API health |
 
@@ -113,3 +116,7 @@ Tests cover authentication, authorization, CRUD operations, validation, database
 The React frontend and Express backend are deployed as a single Render web service, connected to Supabase PostgreSQL.
 
 Deployment configuration is available in [render.yaml](render.yaml).
+
+## Walkthrough video
+
+Pending. The walkthrough will demonstrate registration, login, creating and editing an application, search, status filters, dashboard counts, deletion, and mobile layout.

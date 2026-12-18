@@ -1,8 +1,6 @@
 import { Link } from "react-router";
 import ApplicationActions from "./ApplicationActions.jsx";
-import ApplicationFavoriteButton from "./ApplicationFavoriteButton.jsx";
 import { formatApplicationDate } from "../utils/formatApplicationDate.js";
-import { APPLICATION_STATUSES } from "../../../shared/applicationChoices.mjs";
 
 export function Brand() {
   return (
@@ -73,23 +71,7 @@ export function StatusBadge({ status }) {
   );
 }
 
-export function ApplicationStatusSelect({ application, onMove, disabled }) {
-  return (
-    <select
-      className="application-status"
-      aria-label={`Status for ${application.role} at ${application.company}`}
-      value={application.status}
-      disabled={disabled}
-      onChange={(event) => onMove(application, event.target.value)}
-    >
-      {APPLICATION_STATUSES.map((status) => (
-        <option key={status} value={status}>{statusLabel(status)}</option>
-      ))}
-    </select>
-  );
-}
-
-export function ApplicationList({ rows, onMove, disabled, onDelete, onFavorite }) {
+export function ApplicationList({ rows, onDelete }) {
   return (
     <div className="application-list">
       <div
@@ -114,15 +96,14 @@ export function ApplicationList({ rows, onMove, disabled, onDelete, onFavorite }
               <p>{role}</p>
             </div>
 
-            <ApplicationStatusSelect application={application} onMove={onMove} disabled={disabled} />
+            <StatusBadge status={application.status} />
 
             <span className="muted app-date">
               {formatApplicationDate(applied_date)}
             </span>
 
             <div className="application-row-actions">
-              <ApplicationFavoriteButton application={application} disabled={disabled} onToggle={onFavorite} />
-              <ApplicationActions application={application} disabled={disabled} onDelete={onDelete} />
+              <ApplicationActions application={application} onDelete={onDelete} />
             </div>
           </article>
         );

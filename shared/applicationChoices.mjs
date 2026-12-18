@@ -5,34 +5,3 @@ export const APPLICATION_STATUSES = [
   "Offered",
   "Rejected",
 ];
-
-export const APPLICATION_SOURCES = [
-  "LinkedIn",
-  "Naukri",
-  "Indeed",
-  "Referral",
-  "Company website",
-  "Other",
-];
-
-export const APPLICATION_JOB_TYPES = [
-  "Full-time",
-  "Part-time",
-  "Contract",
-  "Internship",
-  "Temporary",
-  "Freelance",
-  "Other",
-];
-
-export const APPLICATION_WORK_MODES = [
-  "On-site",
-  "Hybrid",
-  "Remote",
-];
-
-export const APPLICATION_PRIORITIES = [
-  "Low",
-  "Medium",
-  "High",
-];

@@ -22,7 +22,7 @@ export default function App() {
 
         <Route element={<ProtectedRoute />}>
           <Route element={<DashboardLayout />}>
-            <Route path="dashboard" element={<Applications showAnalytics />} />
+            <Route path="dashboard" element={<Applications showDashboard />} />
 
             <Route path="applications">
               <Route index element={<Applications />} />

@@ -2,11 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { useFormFields } from "../hooks/useFormFields.js";
 import {
-  APPLICATION_JOB_TYPES,
-  APPLICATION_PRIORITIES,
-  APPLICATION_SOURCES,
   APPLICATION_STATUSES,
-  APPLICATION_WORK_MODES,
 } from "../../../shared/applicationChoices.mjs";
 import { ErrorMessage } from "./SharedComponents.jsx";
 import { useAuth } from "../context/AuthContext.jsx";
@@ -17,12 +13,6 @@ const INITIAL_FIELDS = {
   status: "Saved",
   applied_date: "",
   notes: "",
-  job_url: "",
-  source: "",
-  location: "",
-  job_type: "",
-  work_mode: "",
-  priority: "",
 };
 
 function applicationFields(row) {
@@ -38,12 +28,6 @@ function applicationPayload(form) {
   return {
     ...form,
     applied_date: form.applied_date || null,
-    source: form.source || null,
-    job_url: form.job_url || null,
-    location: form.location.trim() || null,
-    job_type: form.job_type || null,
-    work_mode: form.work_mode || null,
-    priority: form.priority || null,
   };
 }
 
@@ -150,63 +134,6 @@ export default function ApplicationForm({ row, onSave }) {
             maxLength={4000}
             {...bind("notes")}
           />
-        </label>
-      </fieldset>
-
-      <fieldset className="form-section">
-        <legend>Job details (optional)</legend>
-        <label>
-          Job posting URL
-          <input type="url" maxLength={2048} {...bind("job_url")} />
-        </label>
-
-        <label>
-          Location
-          <input maxLength={200} {...bind("location")} />
-        </label>
-
-        <label>
-          Job type
-          <select {...bind("job_type")}>
-            <option value="">Select a job type</option>
-            {APPLICATION_JOB_TYPES.map((type) => (
-              <option key={type} value={type}>{type}</option>
-            ))}
-          </select>
-        </label>
-
-        <label>
-          Work mode
-          <select {...bind("work_mode")}>
-            <option value="">Select a work mode</option>
-            {APPLICATION_WORK_MODES.map((mode) => (
-              <option key={mode} value={mode}>{mode}</option>
-            ))}
-          </select>
-        </label>
-
-        <label>
-          Application source
-          <select {...bind("source")}>
-            <option value="">Select a source</option>
-            {APPLICATION_SOURCES.map((source) => (
-              <option key={source} value={source}>
-                {source}
-              </option>
-            ))}
-          </select>
-        </label>
-
-        <label>
-          Priority
-          <select {...bind("priority")}>
-            <option value="">Set priority</option>
-            {APPLICATION_PRIORITIES.map((priority) => (
-              <option key={priority} value={priority}>
-                {priority}
-              </option>
-            ))}
-          </select>
         </label>
       </fieldset>
 

@@ -360,10 +360,6 @@ test("Roleward Browser → Express → PostgreSQL", async (t) => {
           .evaluate((input) => input.validity.valueMissing),
       );
       await alice.getByLabel("Applied date").fill(application.applied_date);
-      await alice.getByLabel("Location").fill("Remote");
-      await alice.getByLabel("Source").selectOption("Referral");
-      await alice.getByLabel("Priority").selectOption("High");
-      await alice.getByLabel("Job posting URL").fill("https://example.test/job");
       await save.click();
       await heading(alice, application.company);
       const path = new URL(alice.url()).pathname;
@@ -371,19 +367,10 @@ test("Roleward Browser → Express → PostgreSQL", async (t) => {
       await alice.reload();
       await heading(alice, application.company);
       await alice.getByText(application.notes, { exact: true }).waitFor();
-      assert.equal(
-        await alice
-          .getByRole("link", { name: "Open job posting" })
-          .getAttribute("href"),
-        "https://example.test/job",
-      );
       const stored = await (
         await request(alice, path, { token: aliceToken })
       ).json();
       assert.equal(stored.data.applied_date, application.applied_date);
-      assert.equal(stored.data.location, "Remote");
-      assert.equal(stored.data.source, "Referral");
-      assert.equal(stored.data.priority, "High");
 
       await bob.goto(origin + path);
       await bob

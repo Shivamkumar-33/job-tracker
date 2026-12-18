@@ -474,7 +474,6 @@ test("Roleward account isolation, CRUD, filters, and status counts", async (t) =
     status: "Applied",
     applied_date: date(-7),
     notes: "Confirm next steps",
-    source: "Referral",
   };
   for (const invalid of [
     { applied_date: "2026-02-30" },
@@ -489,13 +488,13 @@ test("Roleward account isolation, CRUD, filters, and status counts", async (t) =
     await call(400, "/applications", "POST", { ...applied, ...invalid }, alice);
   }
   await call(400, "/applications", "POST", { ...applied, user_id: 2 }, alice);
-  const main = (await call(201, "/applications", "POST", { ...applied, job_type: "Full-time" }, alice)).data;
+  const main = (await call(201, "/applications", "POST", applied, alice)).data;
   const newer = (
     await call(
       201,
       "/applications",
       "POST",
-      { ...applied, company: "Northbridge", applied_date: date(-6), job_type: "Full-time" },
+      { ...applied, company: "Northbridge", applied_date: date(-6) },
       alice,
     )
   ).data;
@@ -509,27 +508,11 @@ test("Roleward account isolation, CRUD, filters, and status counts", async (t) =
         company: "Example Studio",
         status: "Saved",
         applied_date: null,
-        job_type: "Internship",
-        work_mode: "Hybrid",
       },
       alice,
     )
   ).data;
   const item = `/applications/${main.id}`;
-  await t.test("status updates enforce ownership and preserve application details", async () => {
-    const path = `/applications/${saved.id}/status`;
-    const change = { status: "Applied", applied_date: date(-3) };
-    await call(401, path, "PATCH", change);
-    await call(404, path, "PATCH", change, bob);
-    await call(400, path, "PATCH", { status: "Interview" }, alice);
-    await call(400, path, "PATCH", { ...change, applied_date: "0000-01-01" }, alice);
-    await call(400, path, "PATCH", { ...change, notes: "replacement" }, alice);
-    const updated = (await call(200, path, "PATCH", change, alice)).data;
-    assert.deepEqual(updated, { ...saved, ...change, updated_at: updated.updated_at });
-    const moved = (await call(200, path, "PATCH", { status: "Saved" }, alice)).data;
-    assert.equal(moved.applied_date, change.applied_date);
-    Object.assign(saved, moved);
-  });
   await t.test(
     "an invalid status change preserves the saved application",
     async () => {
@@ -590,36 +573,6 @@ test("Roleward account isolation, CRUD, filters, and status counts", async (t) =
   );
   await call(400, "/applications?sort=invalid", "GET", undefined, alice);
   await call(400, "/applications?search=North%00star", "GET", undefined, alice);
-  await t.test("title search and favorite filters paginate within the signed-in account", async () => {
-    const favoritePath = `${item}/favorite`;
-    const favorite = { is_favorite: true };
-    assert.equal(main.is_favorite, false);
-    await call(401, favoritePath, "PATCH", favorite);
-    await call(404, favoritePath, "PATCH", favorite, bob);
-    await call(400, favoritePath, "PATCH", { is_favorite: "true" }, alice);
-    await call(400, favoritePath, "PATCH", { ...favorite, company: "Unexpected" }, alice);
-    await call(400, "/applications?favorites=yes", "GET", undefined, alice);
-    await call(400, "/applications?job_type=Unknown", "GET", undefined, alice);
-
-    for (const id of [main.id, newer.id]) {
-      const path = `/applications/${id}/favorite`;
-      const expected = { id, ...favorite };
-      assert.deepEqual((await call(200, path, "PATCH", favorite, alice)).data, expected);
-      assert.deepEqual((await call(200, path, "PATCH", favorite, alice)).data, expected);
-    }
-    const query = "/applications?search=eNGineER&job_type=Full-time&status=Applied&favorites=true&sort=newest&limit=1";
-    const first = (await call(200, query, "GET", undefined, alice)).data;
-    const second = (await call(200, query + "&page=2", "GET", undefined, alice)).data;
-    assert.deepEqual(first.items.map(({ id }) => id), [newer.id]);
-    assert.equal(first.hasNext, true);
-    assert.deepEqual(second.items.map(({ id }) => id), [main.id]);
-    assert.equal(second.hasNext, false);
-    assert.equal(second.items[0].is_favorite, true);
-    assert.deepEqual((await call(200, query, "GET", undefined, bob)).data.items, []);
-    await call(200, `/applications/${newer.id}/favorite`, "PATCH", { is_favorite: false }, alice);
-    const remaining = (await call(200, query, "GET", undefined, alice)).data;
-    assert.deepEqual(remaining.items.map(({ id }) => id), [main.id]);
-  });
   for (const page of [1, 2]) {
     const { data } = await call(
       200,
@@ -640,31 +593,26 @@ test("Roleward account isolation, CRUD, filters, and status counts", async (t) =
     alice,
   );
 
+  // Existing optional values remain intact even after the simplified form edits a record.
+  await pool.query(
+    `UPDATE app_private.applications SET source = $1, job_type = $2, is_favorite = $3
+     WHERE id = $4`,
+    ["Referral", "Full-time", true, main.id],
+  );
   const edited = await call(
     200,
     item,
     "PUT",
-    { ...applied, status: "Interview", job_type: "Full-time", work_mode: "Remote" },
+    { ...applied, status: "Interview" },
     alice,
   );
   assert.equal(edited.data.status, "Interview");
-  assert.equal(edited.data.job_type, "Full-time");
-  assert.equal(edited.data.work_mode, "Remote");
-  assert.equal(edited.data.is_favorite, true);
-  const legacyEdit = await call(200, item, "PUT", { ...applied, status: "Interview" }, alice);
-  assert.equal(legacyEdit.data.job_type, "Full-time");
-  assert.equal(legacyEdit.data.work_mode, "Remote");
-  const cleared = await call(
-    200,
-    item,
-    "PUT",
-    { ...applied, status: "Interview", job_type: null },
-    alice,
+  assert.deepEqual((await call(200, item, "GET", undefined, alice)).data, edited.data);
+  const { rows: [preserved] } = await pool.query(
+    "SELECT source, job_type, is_favorite FROM app_private.applications WHERE id = $1",
+    [main.id],
   );
-  const updated = (await call(200, item, "GET", undefined, alice)).data;
-  assert.deepEqual(updated, cleared.data);
-  assert.equal(updated.job_type, null);
-  assert.equal(updated.work_mode, "Remote");
+  assert.deepEqual(preserved, { source: "Referral", job_type: "Full-time", is_favorite: true });
   const stats = await call(200, "/applications/stats", "GET", undefined, alice);
   assert.equal(stats.data.counts.Interview, 1);
   assert.equal(stats.data.total, 3);
@@ -672,27 +620,6 @@ test("Roleward account isolation, CRUD, filters, and status counts", async (t) =
     (await call(200, "/applications/stats", "GET", undefined, bob)).data.total,
     0,
   );
-  await t.test("dashboard activity and recent records are scoped to their owner", async () => {
-    const path = `/applications/stats?asOf=${date(-7)}`;
-    await call(401, path);
-    await call(400, "/applications/stats?asOf=2026-02-30", "GET", undefined, alice);
-    const analytics = (await call(200, path, "GET", undefined, alice)).data;
-    assert.equal(analytics.total, stats.data.total);
-    assert.deepEqual(analytics.counts, stats.data.counts);
-    assert.equal(analytics.asOf, date(-7));
-    assert.equal(analytics.weekly.length, 8);
-    assert.equal(analytics.monthly.length, 6);
-    for (const series of [analytics.weekly, analytics.monthly]) {
-      assert.deepEqual(series.map(({ count }) => count), [
-        ...Array(series.length - 1).fill(0), 1,
-      ]);
-    }
-    assert.deepEqual(analytics.recent.map(({ id }) => id), [saved.id, newer.id, main.id]);
-    const other = (await call(200, path, "GET", undefined, bob)).data;
-    assert.equal(other.total, 0);
-    assert.deepEqual(other.recent, []);
-    assert.ok([...other.weekly, ...other.monthly].every(({ count }) => count === 0));
-  });
   await call(200, item, "DELETE", undefined, alice);
   await call(404, item, "GET", undefined, alice);
   await t.test(
@@ -714,12 +641,11 @@ test("Roleward account isolation, CRUD, filters, and status counts", async (t) =
       );
       const originalHash = createHash("sha256").update(JSON.stringify([
         applied.company, applied.role, applied.status, applied.applied_date,
-        applied.notes, null, applied.source, null, null,
+        applied.notes, null, null, null, null,
       ])).digest("hex");
       assert.equal(reservation.request_hash, originalHash);
-      assert.equal((await post(201, { ...applied, job_type: null, work_mode: null })).data.id, first.data.id);
       await post(409, { ...applied, role: "Different role" });
-      await post(409, { ...applied, job_type: "Contract" });
+      await post(400, { ...applied, job_type: "Contract" });
 
       const other = await post(201, applied, bob);
       assert.notEqual(other.data.id, first.data.id);
