@@ -104,14 +104,14 @@ export default function Applications({ showDashboard = false }) {
               role="group"
               aria-label="Application status"
             >
-              {(showDashboard ? APPLICATION_STATUSES : STATUS_FILTERS).map((status) => (
+              {STATUS_FILTERS.map((status) => (
                 <button
                   key={status}
                   type="button"
                   aria-pressed={selectedStatus === status}
                   onClick={() => setFilter("status", showDashboard && selectedStatus === status ? "" : status)}
                 >
-                  {showDashboard ? status : statusLabel(status) || "All"}
+                  {statusLabel(status) || "All"}
 
                   <span>
                     {(status ? stats.counts[status] : stats.total) ?? "—"}
