@@ -75,11 +75,12 @@ The frontend handles user interaction and application state. The backend handles
 
 ## Screenshots
 
-<p align="center">
-  <img src="screenshot/image.png"
-       alt="Roleward Dashboard"
-       width="100%">
-</p>
+
+
+```markdown
+## Screenshots
+
+![Roleward Dashboard](./screenshot/image.png)
 
 ## Getting Started
 
