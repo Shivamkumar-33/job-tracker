@@ -71,7 +71,7 @@ export function StatusBadge({ status }) {
   );
 }
 
-export function ApplicationList({ rows, onDelete }) {
+export function ApplicationList({ rows, onDelete, showInitials = false }) {
   return (
     <div className="application-list">
       <div
@@ -89,7 +89,8 @@ export function ApplicationList({ rows, onDelete }) {
 
         return (
           <article className="application-row" key={id}>
-            <div>
+            <div className={showInitials ? "company-with-initial" : undefined}>
+              {showInitials && <span className="rw-initial" aria-hidden="true">{Array.from(company)[0]?.toUpperCase()}</span>}
               <Link className="strong-link" to={applicationPath}>
                 {company}
               </Link>

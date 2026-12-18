@@ -11,45 +11,10 @@ import {
 import { Link, Navigate } from "react-router";
 import { Brand } from "../components/SharedComponents.jsx";
 import { ThemeToggle } from "../layouts/DashboardLayout.jsx";
-import {
-  DashboardPreview,
-  FeaturePreview,
-} from "../components/LandingPreviews.jsx";
+import { DashboardPreview } from "../components/LandingPreviews.jsx";
 import { useAuth } from "../context/AuthContext.jsx";
 import "./landing.css";
 
-const LANDING_FEATURES = [
-  [
-    "Application management",
-    "Every application. One place.",
-    "Add, update and organize your job applications without juggling multiple spreadsheets.",
-    "Organize your applications",
-  ],
-  [
-    "Progress overview",
-    "See how far you've come.",
-    "Understand your job search progress with clear application counts and status breakdowns.",
-    "Track your progress",
-  ],
-  [
-    "Application notes",
-    "Never lose the important details.",
-    "Keep interview preparation, application details and important information attached to every opportunity.",
-    "Start taking notes",
-  ],
-  [
-    "Search and filtering",
-    "Find the right opportunity, instantly.",
-    "Search applications by company and filter them by status to find exactly what you need.",
-    "Find your applications",
-  ],
-  [
-    "Add applications",
-    "Every opportunity starts somewhere.",
-    "Add applications from any job platform and manage your entire job search in one workspace.",
-    "Add your first application",
-  ],
-];
 const WORKFLOW_STEPS = [
   [
     UserRound,
@@ -70,7 +35,6 @@ const WORKFLOW_STEPS = [
 function SectionLinks() {
   return (
     <>
-      <a href="#features">Features</a>
       <a href="#how-it-works">How it works</a>
     </>
   );
@@ -121,7 +85,6 @@ export default function Home() {
           </p>
           <div className="rw-hero-actions">
             <SignupLink>Start tracking for free</SignupLink>
-            <a href="#features">Explore features</a>
           </div>
           <DashboardPreview />
         </section>
@@ -148,24 +111,6 @@ export default function Home() {
               ))}
             </div>
           </div>
-        </section>
-        <section className="rw-wrap" id="features" aria-label="Features">
-          {LANDING_FEATURES.map(([type, title, description, cta]) => (
-            <article className="rw-feature" key={type}>
-              <div>
-                <small className="rw-label">{type}</small>
-                <h2>{title}</h2>
-                <p>{description}</p>
-                <Link className="rw-textlink" to="/register">
-                  {cta}
-                  <ArrowRight size={16} />
-                </Link>
-              </div>
-              <div className="rw-stage">
-                <FeaturePreview type={type} />
-              </div>
-            </article>
-          ))}
         </section>
         <section id="how-it-works" className="rw-band">
           <div className="rw-wrap rw-section">

@@ -100,18 +100,18 @@ export default function Applications({ showDashboard = false }) {
         <ResourceState resource={summary}>
           {(stats) => (
             <div
-              className="status-filters"
+              className={showDashboard ? "rw-stats dashboard-counts" : "status-filters"}
               role="group"
               aria-label="Application status"
             >
-              {STATUS_FILTERS.map((status) => (
+              {(showDashboard ? APPLICATION_STATUSES : STATUS_FILTERS).map((status) => (
                 <button
                   key={status}
                   type="button"
                   aria-pressed={selectedStatus === status}
-                  onClick={() => setFilter("status", status)}
+                  onClick={() => setFilter("status", showDashboard && selectedStatus === status ? "" : status)}
                 >
-                  {statusLabel(status) || "All"}
+                  {showDashboard ? status : statusLabel(status) || "All"}
 
                   <span>
                     {(status ? stats.counts[status] : stats.total) ?? "—"}
@@ -169,7 +169,7 @@ export default function Applications({ showDashboard = false }) {
           {({ items, hasNext, page }) => (
             <>
               {items.length > 0 ? (
-                <ApplicationList rows={items} onDelete={setDeleteRequest} />
+                <ApplicationList showInitials={showDashboard} rows={items} onDelete={setDeleteRequest} />
               ) : (
                 <div className="empty tracker-empty">
                   <h3>{page > 1 ? "No applications on this page." : hasActiveFilters

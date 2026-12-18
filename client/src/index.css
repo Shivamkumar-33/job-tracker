@@ -23,6 +23,9 @@
   --warning-text: light-dark(#704811, #ebcb91);
   --warning-surface: light-dark(#f4e6ce, #352e23);
   --radius: 12px;
+  --brand-size: clamp(1.4rem, 3vw, 1.6875rem);
+  --heading-font: Geist, Inter, system-ui, sans-serif;
+  --workspace-shadow: 0 0 0 4px var(--subtle), 0 12px 32px color-mix(in srgb, var(--text) 6%, transparent);
   font-synthesis: none;
   accent-color: var(--accent);
 }
@@ -159,9 +162,9 @@ p,
   align-items: center;
   gap: 9px;
   color: var(--text);
-  font-size: 1.18rem;
-  font-weight: 770;
-  letter-spacing: -0.03em;
+  font-size: var(--brand-size);
+  font-weight: 800;
+  letter-spacing: -0.06em;
   width: fit-content;
 }
 .panel {
@@ -238,7 +241,7 @@ p,
 }
 .header-inner {
   justify-content: space-between;
-  min-height: 64px;
+  min-height: 68px;
 }
 .workspace-nav {
   display: none;
@@ -542,4 +545,18 @@ p,
 }
 @media (min-width: 64rem) {
   .filters { grid-template-columns: minmax(0, 1fr) minmax(9rem, 12rem) auto; }
+}
+
+.content .page-heading h1 {
+  font-family: var(--heading-font);
+  font-weight: 650;
+  letter-spacing: -0.05em;
+}
+#application-management {
+  box-shadow: var(--workspace-shadow);
+}
+.content .button.primary {
+  border-radius: 7px;
+  padding-inline: 18px;
+  font-weight: 650;
 }
