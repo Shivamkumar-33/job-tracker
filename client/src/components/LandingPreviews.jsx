@@ -1,8 +1,6 @@
 import { useState } from "react";
-import { ArrowUpRight, LayoutDashboard, Plus, Search } from "lucide-react";
-import { Link } from "react-router";
-import { APPLICATION_STATUSES } from "../../../shared/applicationChoices.mjs";
-import { StatusBadge } from "./SharedComponents.jsx";
+import { LayoutDashboard, Search } from "lucide-react";
+import { APPLICATION_SEARCH_PLACEHOLDER, STATUS_FILTERS, StatusBadge, statusLabel } from "./SharedComponents.jsx";
 
 const PREVIEW_APPLICATIONS = [
   ["Notion", "Product Designer", "Interview"],
@@ -36,11 +34,13 @@ function PreviewApplicationRows({ rows }) {
 
 function PreviewStatusCounts() {
   return (
-    <dl className="rw-stats">
-      {APPLICATION_STATUSES.map((status) => (
+    <dl className="rw-stats dashboard-counts">
+      {STATUS_FILTERS.map((status) => (
         <div key={status}>
-          <dt>{status}</dt>
-          <dd>{PREVIEW_APPLICATIONS.filter((row) => row[2] === status).length}</dd>
+          <dt>{statusLabel(status) || "All"}</dt>
+          <dd>{status
+            ? PREVIEW_APPLICATIONS.filter((row) => row[2] === status).length
+            : PREVIEW_APPLICATIONS.length}</dd>
         </div>
       ))}
     </dl>
@@ -49,8 +49,9 @@ function PreviewStatusCounts() {
 
 export function DashboardPreview() {
   const [query, setQuery] = useState("");
-  const rows = PREVIEW_APPLICATIONS.filter(([company]) =>
-    company.toLowerCase().includes(query.trim().toLowerCase()),
+  const search = query.trim().toLowerCase();
+  const rows = PREVIEW_APPLICATIONS.filter(([company, role]) =>
+    company.toLowerCase().includes(search) || role.toLowerCase().includes(search),
   );
   return (
     <figure className="rw-dashboard">
@@ -63,99 +64,23 @@ export function DashboardPreview() {
       <div className="rw-dashbody">
         <div className="rw-toolbar">
           <h2>
-            Applications <small>{PREVIEW_APPLICATIONS.length}</small>
+            My applications
           </h2>
-          <Link className="rw-mini" to="/register">
-            <Plus size={14} /> Add application
-          </Link>
         </div>
         <PreviewStatusCounts />
         <label className="rw-search">
           <Search size={16} />
           <input
-            aria-label="Search sample companies"
+            aria-label="Search sample applications"
             type="search"
-            placeholder="Search by company"
+            placeholder={APPLICATION_SEARCH_PLACEHOLDER}
             value={query}
             onChange={(event) => setQuery(event.target.value)}
           />
         </label>
         <PreviewApplicationRows rows={rows} />
-        {!rows.length && <p role="status">No matching companies.</p>}
+        {!rows.length && <p role="status">No matching applications.</p>}
       </div>
-    </figure>
-  );
-}
-
-export function FeaturePreview({ type }) {
-  const [company, role, status] = PREVIEW_APPLICATIONS[0];
-  let content;
-  switch (type) {
-    case "Application management":
-      content = <PreviewApplicationRows rows={PREVIEW_APPLICATIONS.slice(0, 3)} />;
-      break;
-    case "Progress overview":
-      content = (
-        <>
-          <strong className="rw-total">
-            {PREVIEW_APPLICATIONS.length} <small>applications</small>
-          </strong>
-          <div className="rw-bar" aria-hidden="true">
-            {APPLICATION_STATUSES.map((status) => (
-              <i key={status} />
-            ))}
-          </div>
-          <PreviewStatusCounts />
-        </>
-      );
-      break;
-    case "Application notes":
-      content = (
-        <>
-          <PreviewApplicationRows rows={[PREVIEW_APPLICATIONS[0]]} />
-          <h4>Interview notes</h4>
-          <p>
-            Prepare a walkthrough of the onboarding redesign. Ask how the team
-            measures design impact.
-          </p>
-        </>
-      );
-      break;
-    case "Search and filtering":
-      content = (
-        <>
-          <div className="rw-filter">
-            <Search size={16} /> Notion <span>Status · Interview</span>
-          </div>
-          <PreviewApplicationRows rows={[PREVIEW_APPLICATIONS[0]]} />
-        </>
-      );
-      break;
-    default:
-      content = (
-        <dl className="rw-fields">
-          {[
-            ["Company", company],
-            ["Job role", role],
-            ["Application status", status],
-            ["Applied date", "December 2, 2026"],
-            ["Notes", "Prepare portfolio walkthrough."],
-          ].map(([label, value]) => (
-            <div key={label}>
-              <dt>{label}</dt>
-              <dd>{value}</dd>
-            </div>
-          ))}
-        </dl>
-      );
-  }
-  return (
-    <figure className="rw-demo">
-      <figcaption>
-        {type}
-        <ArrowUpRight size={16} aria-hidden="true" />
-      </figcaption>
-      {content}
     </figure>
   );
 }

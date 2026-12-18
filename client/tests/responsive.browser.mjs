@@ -169,7 +169,7 @@ test("public and workspace pages reflow across supported viewport sizes", async 
   await page.getByRole("button", { name: "Interview 1", exact: true }).waitFor();
   const menu = page.getByLabel("Navigation menu");
   await menu.tap();
-  await menu.locator("..").getByRole("link", { name: "Applications", exact: true }).waitFor();
+  await menu.locator("..").getByRole("link", { name: "Dashboard", exact: true }).waitFor();
   await checkBounds(page, "open mobile menu");
   await page.keyboard.press("Escape");
   assert.equal(await menu.evaluate((el) => el.parentElement.open), false);

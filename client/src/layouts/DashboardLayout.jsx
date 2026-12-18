@@ -121,7 +121,6 @@ export function Header() {
         {user && (
           <nav className="workspace-nav" aria-label="Workspace">
             <NavLink to="/dashboard">Dashboard</NavLink>
-            <NavLink to="/applications" end>Applications</NavLink>
           </nav>
         )}
 
@@ -129,7 +128,6 @@ export function Header() {
           {user && (
             <MobileMenu>
               <NavLink to="/dashboard">Dashboard</NavLink>
-              <NavLink to="/applications" end>Applications</NavLink>
               <NavLink to="/applications/new">Add application</NavLink>
             </MobileMenu>
           )}

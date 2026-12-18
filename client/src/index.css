@@ -552,7 +552,7 @@ p,
   font-weight: 650;
   letter-spacing: -0.05em;
 }
-#application-management {
+.application-management {
   box-shadow: var(--workspace-shadow);
 }
 .content .button.primary {

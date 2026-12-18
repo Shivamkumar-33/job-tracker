@@ -1,3 +1,4 @@
+import { APPLICATION_STATUSES } from "../../../shared/applicationChoices.mjs";
 import { Link } from "react-router";
 import ApplicationActions from "./ApplicationActions.jsx";
 import { formatApplicationDate } from "../utils/formatApplicationDate.js";
@@ -58,6 +59,9 @@ export function PageHeading({ title, description, action }) {
     </header>
   );
 }
+
+export const STATUS_FILTERS = ["", ...APPLICATION_STATUSES.slice(1), APPLICATION_STATUSES[0]];
+export const APPLICATION_SEARCH_PLACEHOLDER = "Company or job title";
 
 export function statusLabel(status) {
   return status === "Offered" ? "Offer" : status;

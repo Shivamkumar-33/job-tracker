@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { Plus, Search } from "lucide-react";
 import {
+  APPLICATION_SEARCH_PLACEHOLDER,
+  STATUS_FILTERS,
   ApplicationList,
   PageHeading,
   ResourceState,
@@ -9,9 +11,7 @@ import {
 } from "../components/SharedComponents.jsx";
 import { useResource } from "../hooks/useResource.js";
 import DeleteApplicationDialog from "../components/DeleteApplicationDialog.jsx";
-import { APPLICATION_STATUSES } from "../../../shared/applicationChoices.mjs";
 
-const STATUS_FILTERS = ["", ...APPLICATION_STATUSES.slice(1), APPLICATION_STATUSES[0]];
 const FILTER_KEYS = ["search", "status", "sort", "page"];
 
 export default function Applications({ showDashboard = false }) {
@@ -84,7 +84,6 @@ export default function Applications({ showDashboard = false }) {
         title={showDashboard ? "Dashboard" : "My applications"}
         action={
           <div className="actions">
-            {showDashboard && <a className="button" href="#application-management">Manage applications</a>}
             <Link className="button primary" to="/applications/new">
               <Plus size={17} aria-hidden="true" />
               Add application
@@ -93,10 +92,8 @@ export default function Applications({ showDashboard = false }) {
         }
       />
 
-      <section className="panel" id="application-management" tabIndex={-1} aria-label="Applications">
-        <div className="tracker-heading">
-          {showDashboard && <h2>My applications</h2>}
-        </div>
+      <section className="panel application-management" aria-label="Applications">
+        {showDashboard && <h2 className="tracker-heading">My applications</h2>}
         <ResourceState resource={summary}>
           {(stats) => (
             <div
@@ -131,7 +128,7 @@ export default function Applications({ showDashboard = false }) {
             <input
               type="search"
               maxLength={160}
-              placeholder="Company or job title"
+              placeholder={APPLICATION_SEARCH_PLACEHOLDER}
               value={search}
               onChange={(event) => setFilter("search", event.target.value)}
             />
