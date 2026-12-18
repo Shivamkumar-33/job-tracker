@@ -1,7 +1,7 @@
 import { Ellipsis, FileText, Pencil, Trash2 } from "lucide-react";
 import { Link } from "react-router";
 
-export default function ApplicationActions({ application, disabled, onDelete }) {
+export default function ApplicationActions({ application, onDelete }) {
   const path = `/applications/${application.id}`;
 
   function close(disclosure) {
@@ -34,7 +34,6 @@ export default function ApplicationActions({ application, disabled, onDelete }) 
         <button
           type="button"
           className="danger"
-          disabled={disabled}
           onClick={(event) => {
             close(event.currentTarget.closest("details"));
             onDelete(application);
