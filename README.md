@@ -73,14 +73,7 @@ job-tracker/
 
 The frontend handles user interaction and application state. The backend handles authentication, request validation, business logic, and database operations. Shared constants maintain consistency between the frontend and backend.
 
-## Screenshots
 
-
-
-```markdown
-## Screenshots
-
-![Roleward Dashboard](./screenshot/image.png)
 
 ## Getting Started
 
@@ -97,6 +90,13 @@ The frontend handles user interaction and application state. The backend handles
 git clone https://github.com/Shivamkumar-33/job-tracker.git
 cd job-tracker
 ```
+
+### Step 2: Line 76–82 ka code replace karo
+
+```markdown
+## Screenshots
+
+![Roleward Dashboard](./screenshot/image.png)
 
 ### 2. Install dependencies
 
