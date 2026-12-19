@@ -97,6 +97,8 @@ job-tracker/
 
 The frontend handles user interaction and application state. The backend handles authentication, request validation, business logic, and database operations. Shared constants maintain consistency between the frontend and backend.
 
+![Roleward architecture diagram showing the React frontend, Node.js and Express backend, and PostgreSQL database](./screenshot/image.png)
+
 ## Getting Started
 
 ### Prerequisites
