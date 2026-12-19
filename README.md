@@ -45,7 +45,6 @@ Please use sample data when testing the shared demo account.
 - Search applications by company or job title.
 - Filter applications by status.
 - Dashboard with total and status-wise application counts.
-- Sort applications by applied date.
 - Automatic session renewal.
 - User-specific application records.
 - Form validation, loading indicators, and error handling.
@@ -382,7 +381,7 @@ Production environment variables include the restricted `DATABASE_URL`, `JWT_SEC
 
 Database migrations are applied separately using the database owner connection.
 
-**Live Application:** https://shortlist-job-tracker.onrender.com/
+**Live application:** https://shortlist-job-tracker.onrender.com/
 
 ## Repository History
 
@@ -390,7 +389,7 @@ This repository was previously used for an earlier project and was reused for th
 
 ## Walkthrough Video
 
-**Video Link:** Pending
+**Video link:** Pending
 
 The walkthrough covers application functionality, frontend and backend structure, database operations, authentication, request flow, and a resolved development issue.
 
