@@ -6,6 +6,10 @@ Built with React, Node.js, Express, and PostgreSQL.
 
 **[Live Application](https://shortlist-job-tracker.onrender.com/)** | **[GitHub Repository](https://github.com/Shivamkumar-33/job-tracker)** | **[API Health](https://shortlist-job-tracker.onrender.com/api/health)**
 
+## Screenshots
+
+![Roleward Dashboard](./screenshot/image.png)
+
 ## Demo Login
 
 Use the following demo account to explore the application without registering.
@@ -67,13 +71,14 @@ job-tracker/
 │   ├── tests/
 │   └── .env.example
 ├── shared/
+├── screenshot/
+│   └── image.png
 ├── render.yaml
 ├── package.json
 └── README.md
+```
 
 The frontend handles user interaction and application state. The backend handles authentication, request validation, business logic, and database operations. Shared constants maintain consistency between the frontend and backend.
-
-
 
 ## Getting Started
 
@@ -90,13 +95,6 @@ The frontend handles user interaction and application state. The backend handles
 git clone https://github.com/Shivamkumar-33/job-tracker.git
 cd job-tracker
 ```
-
-### Step 2: Line 76–82 ka code replace karo
-
-```markdown
-## Screenshots
-
-![Roleward Dashboard](./screenshot/image.png)
 
 ### 2. Install dependencies
 
@@ -160,7 +158,7 @@ npm start
 
 Open [http://localhost:3000](http://localhost:3000).
 
-### Development mode
+### Development Mode
 
 Keep the Express server running and open another terminal in the project root.
 
