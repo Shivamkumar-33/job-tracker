@@ -79,6 +79,9 @@ job-tracker/
 ```
 
 The frontend handles user interaction and application state. The backend handles authentication, request validation, business logic, and database operations. Shared constants maintain consistency between the frontend and backend.
+## Screenshots
+
+![Roleward Dashboard](./screenshot/image.png)
 
 ## Getting Started
 
