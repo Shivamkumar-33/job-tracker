@@ -89,6 +89,7 @@ app.get("/api/health", async (req, res) => {
 });
 
 app.use("/api/auth", authRoutes);
+
 app.use("/api/applications", requireUser, applicationRoutes);
 
 app.use("/api", () => {

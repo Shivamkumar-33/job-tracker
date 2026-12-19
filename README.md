@@ -8,7 +8,21 @@ Built with React, Node.js, Express, and PostgreSQL.
 
 ## Screenshots
 
-![Roleward Dashboard](./screenshot/image.png)
+### Landing Page — Light Mode
+
+![Landing Page Light Mode](./screenshot/landing-light.png)
+
+### Landing Page — Dark Mode
+
+![Landing Page Dark Mode](./screenshot/landing-dark.png)
+
+### Application Dashboard
+
+![Application Dashboard](./screenshot/dashboard.png)
+
+### Add Application
+
+![Add Application](./screenshot/add-application.png)
 
 ## Demo Login
 
@@ -31,6 +45,7 @@ Please use sample data when testing the shared demo account.
 - Search applications by company or job title.
 - Filter applications by status.
 - Dashboard with total and status-wise application counts.
+- Sort applications by applied date.
 - Automatic session renewal.
 - User-specific application records.
 - Form validation, loading indicators, and error handling.
@@ -72,15 +87,16 @@ job-tracker/
 │   └── .env.example
 ├── shared/
 ├── screenshot/
-│   └── image.png
+│   ├── landing-light.png
+│   ├── landing-dark.png
+│   ├── dashboard.png
+│   └── add-application.png
 ├── render.yaml
 ├── package.json
 └── README.md
 ```
 
 The frontend handles user interaction and application state. The backend handles authentication, request validation, business logic, and database operations. Shared constants maintain consistency between the frontend and backend.
-
-![Roleward Dashboard](./screenshot/image.png)
 
 ## Getting Started
 
@@ -366,7 +382,7 @@ Production environment variables include the restricted `DATABASE_URL`, `JWT_SEC
 
 Database migrations are applied separately using the database owner connection.
 
-**Live application:** https://shortlist-job-tracker.onrender.com/
+**Live Application:** https://shortlist-job-tracker.onrender.com/
 
 ## Repository History
 
@@ -374,7 +390,7 @@ This repository was previously used for an earlier project and was reused for th
 
 ## Walkthrough Video
 
-**Video link:** Pending
+**Video Link:** Pending
 
 The walkthrough covers application functionality, frontend and backend structure, database operations, authentication, request flow, and a resolved development issue.
 

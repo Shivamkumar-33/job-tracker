@@ -9,12 +9,15 @@ const validateId = validate("params", schema.APPLICATION_ID_PARAMS_SCHEMA);
 const validateApplication = validate("body", schema.APPLICATION_BODY_SCHEMA);
 
 router.get("/", validate("query", schema.APPLICATION_LIST_QUERY_SCHEMA), controller.listApplicationRecords);
+
 router.get("/stats", controller.getApplicationSummary);
 
 router.post("/", validateApplication, controller.createApplicationRecord);
 
 router.get("/:id", validateId, controller.getApplicationRecord);
+
 router.put("/:id", validateId, validateApplication, controller.updateApplicationRecord);
+
 router.delete("/:id", validateId, controller.deleteApplicationRecord);
 
 export default router;
